@@ -20,7 +20,7 @@ nom de l'image et des archives vient de `image.name` dans le YAML.
 | Dev | `fedora-dev_edition.yaml` | `ps5-fedora-dev_edition` | 189 | GNOME (Wayland) | GDM + autologin |
 | Gaming | `fedora-gaming_edition.yaml` | `ps5-fedora-gaming_edition` | 176 | GNOME (Wayland) | GDM + autologin |
 | Test | `fedora-test_build.yaml` | `ps5-fedora-test_build` | 194 | GNOME (Wayland) | GDM + autologin |
-| Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 58 | aucune au départ (CLI + menu d'installation) | console (autologin) / SSH |
+| Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 72 | aucune au départ (CLI + menu d'installation) | console (autologin) / SSH |
 | COSMIC | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` | 137 | COSMIC (Wayland) | cosmic-greeter (greetd) |
 | KDE | `fedora-kde_edition.yaml` | `ps5-fedora-kde_edition` | 137 | Plasma 6 (Wayland) | SDDM |
 | Cinnamon | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` | 145 | Cinnamon (X11) | LightDM + autologin |
@@ -162,15 +162,25 @@ socle X11 complet et l'agent polkit graphique nécessaire à `pkexec` :
 - Chaque édition **échoue explicitement** si le bureau n'est pas installé : pas d'image
   sans session graphique.
 
-## Minimal — `fedora-minimal_setup.yaml` → 58 paquets
+## Minimal — `fedora-minimal_setup.yaml` → 72 paquets
 
 Aucune session graphique de départ : SSH, NetworkManager (+ WiFi et `nmtui`), noyau PS5,
 fan/boost, WiFi interne, zram, grow-rootfs, `git`/`make`/`gcc` (nécessaires pour compiler
 `ps5_control`), polices console, localisation FR/EN, outils réseau (`ip`, `ping`,
-`ethtool`, `dhcp-client`) et `whiptail`. Pas de Flatpak, pas de codecs, pas de manager.
+`ethtool`, `dhcp-client`), `whiptail` et **la pile graphique AMD** de la PS5
+(`mesa-dri-drivers`, `mesa-libEGL`, `mesa-libgbm`, `mesa-libGL`, `mesa-vulkan-drivers`,
+`mesa-va-drivers`, `libinput`, `vulkan-tools`, `mesa-demos`, `xorg-x11-server-Xorg`,
+`xorg-x11-server-Xwayland`, `xorg-x11-drv-amdgpu`, `xorg-x11-drv-libinput`,
+`xorg-x11-xinit`). Pas de Flatpak, pas de codecs, pas de manager.
 
-Le boot arrive directement sur un shell : `tty1` est en autologin `ps5` (sudo sans mot de
-passe) et affiche un accueil avec l'état du réseau. Au premier login, un **menu
+Le noyau PS5 affiche la console sur `ttyTitania0`, pas sur un VT classique : l'autologin
+`ps5` est donc posé sur le **modèle** `getty@.service` (et `serial-getty@.service`) pour
+couvrir toutes les instances, `tty1`/`tty2`/`tty3` restent en autologin pour
+`Ctrl+Alt+F2`, et le service `ps5-console` démarre un `agetty` si aucun getty n'est visible
+sur la console active. Le réseau s'auto-configure au boot avec `ps5-network-setup`
+(profil DHCP autoconnect sur chaque carte filaire, radio WiFi activée, `dhclient` en
+dernier recours, journal `/var/log/ps5-network.log`). Le boot arrive donc directement sur
+un shell `ps5` (sudo sans mot de passe) avec un accueil et l'état du réseau. Au premier login, un **menu
 d'installation de bureau** (`sudo ps5-desktop-setup`) propose les 15 groupes comps Fedora
 — Workstation/GNOME, KDE, Cinnamon, MATE, Xfce, LXDE, LXQt, Budgie, COSMIC, i3, Sway,
 Miracle WM, Sugar, Phosh, bureau de base — plus une entrée `nmtui` pour le réseau.
@@ -182,6 +192,10 @@ priorité, sinon `sddm`/`lightdm`/`greetd`, avec `systemctl enable --force`), r�
 `ps5-no-sleep`. L'option « rester en console » remet `multi-user.target`. Une fois un
 choix fait le menu ne réapparaît plus ; `sudo ps5-desktop-setup` le rouvre à tout moment
 et `--reset` le réarme au login.
+
+Si `whiptail` ne peut pas s'afficher sur la console (pas de taille de terminal),
+l'installateur bascule automatiquement sur un menu texte numéroté : jamais d'écran noir
+sans possibilité de choix.
 
 Équivalent en une commande, sans menu (réseau requis) :
 

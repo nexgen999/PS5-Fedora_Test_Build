@@ -14,7 +14,7 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | `dev_edition` | `ps5-fedora-dev_edition` | 189 | 23 | 0 | 0 | 0 | 0 |
 | `gaming_edition` | `ps5-fedora-gaming_edition` | 176 | 26 | 0 | 0 | 0 | 0 |
 | `kde_edition` | `ps5-fedora-kde_edition` | 137 | 23 | 0 | 0 | 0 | 0 |
-| `minimal_setup` | `ps5-fedora-minimal_setup` | 58 | 12 | 0 | 0 | 0 | 0 |
+| `minimal_setup` | `ps5-fedora-minimal_setup` | 72 | 14 | 0 | 0 | 0 | 0 |
 | `miraclewm_edition` | `ps5-fedora-miraclewm_edition` | 137 | 23 | 0 | 0 | 0 | 0 |
 | `niri_edition` | `ps5-fedora-niri_edition` | 137 | 23 | 0 | 0 | 0 | 0 |
 | `sway_edition` | `ps5-fedora-sway_edition` | 137 | 23 | 0 | 0 | 0 | 0 |
@@ -98,7 +98,7 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | `glib-networking` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
 | `PackageKit-command-not-found` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
 | `PackageKit-gtk3-module` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `xorg-x11-server-Xwayland` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
+| `xorg-x11-server-Xwayland` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `polkit` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
 | `bluez` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
 | `bluez-tools` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
@@ -111,13 +111,13 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | `gstreamer1-plugins-bad-free` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
 | `gstreamer1-plugins-ugly-free` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
 | `gstreamer1-libav` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `mesa-dri-drivers` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `mesa-libEGL` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `mesa-vulkan-drivers` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `mesa-va-drivers` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `vulkan-tools` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `mesa-demos` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `libinput` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
+| `mesa-dri-drivers` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `mesa-libEGL` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `mesa-vulkan-drivers` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `mesa-va-drivers` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `vulkan-tools` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `mesa-demos` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `libinput` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `NetworkManager` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `NetworkManager-wifi` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `network-manager-applet` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
@@ -218,10 +218,10 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | `fontconfig` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `google-noto-color-emoji-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
 | `google-noto-sans-symbols-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `xorg-x11-server-Xorg` |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
-| `xorg-x11-drv-amdgpu` |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
-| `xorg-x11-drv-libinput` |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
-| `xorg-x11-xinit` |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `xorg-x11-server-Xorg` |  | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |  |
+| `xorg-x11-drv-amdgpu` |  | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |  |
+| `xorg-x11-drv-libinput` |  | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |  |
+| `xorg-x11-xinit` |  | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |  |
 | `xset` |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `xprop` |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `xrandr` |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
@@ -249,6 +249,8 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | `dnf-plugins-core` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `tar` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `xz` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `mesa-libgbm` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `mesa-libGL` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 
 ## Blocs de script (actions)
 
@@ -296,6 +298,8 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | Default user |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | Menu d'installation d'un environnement de bureau |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | Shell de la console : accueil + menu au premier login |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| Reseau : auto-configuration au boot (DHCP sur toutes les cartes) |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| Console : filet de securite si aucun getty n'est visible |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | Miracle WM (Wayland, tiling) à la place de GNOME |  |  |  |  |  |  |  |  |  | ✓ |  |  |  |
 | Session graphique (Miracle WM Wayland, CUPS, Bluetooth) |  |  |  |  |  |  |  |  |  | ✓ |  |  |  |
 | Autologin SDDM (Miracle WM) |  |  |  |  |  |  |  |  |  | ✓ |  |  |  |
@@ -347,9 +351,9 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 
 ### `minimal_setup` — `ps5-fedora-minimal_setup`
 
-- **Paquets en plus de la base** : `NetworkManager-tui`, `dhcp-client`, `iproute`, `iputils`, `openssh-clients`, `chrony`, `procps-ng`, `psmisc`, `less`, `findutils`, `gawk`, `sed`, `grep`, `rsync`, `unzip`, `bzip2`, `dnf-plugins-core`, `tar`, `xz`
-- **Paquets retirés de la base** : 155 (voir le tableau)
-- **Blocs propres à l'édition** : Console directement utilisable, Default user, Menu d'installation d'un environnement de bureau, Shell de la console : accueil + menu au premier login
+- **Paquets en plus de la base** : `xorg-x11-server-Xorg`, `xorg-x11-drv-amdgpu`, `xorg-x11-drv-libinput`, `xorg-x11-xinit`, `NetworkManager-tui`, `dhcp-client`, `iproute`, `iputils`, `openssh-clients`, `chrony`, `procps-ng`, `psmisc`, `less`, `findutils`, `gawk`, `sed`, `grep`, `rsync`, `unzip`, `bzip2`, `dnf-plugins-core`, `tar`, `xz`, `mesa-libgbm`, `mesa-libGL`
+- **Paquets retirés de la base** : 147 (voir le tableau)
+- **Blocs propres à l'édition** : Console directement utilisable, Default user, Menu d'installation d'un environnement de bureau, Shell de la console : accueil + menu au premier login, Reseau : auto-configuration au boot (DHCP sur toutes les cartes), Console : filet de securite si aucun getty n'est visible
 
 ### `miraclewm_edition` — `ps5-fedora-miraclewm_edition`
 

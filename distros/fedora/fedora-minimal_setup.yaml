@@ -92,6 +92,28 @@ packages:
         # Console fonts
         - dejavu-sans-fonts
         - fontconfig
+
+        # --- Pile graphique AMD (GPU RDNA2 de la PS5) ---
+        # Le noyau PS5 pilote le GPU (amdgpu + firmware cyan_skillfish
+        # desarchive plus bas), mais sans ces paquets utilisateur aucun
+        # bureau ne peut allumer l'ecran : « failed to create GBM buffer »
+        # puis ecran noir / retour au greeter. Les groupes comps les tirent
+        # en dependance, on les met dans le socle pour etre sur qu'ils sont
+        # la, en particulier la pile X11 (Cinnamon, MATE, Xfce, LXDE).
+        - mesa-dri-drivers
+        - mesa-libEGL
+        - mesa-libgbm
+        - mesa-libGL
+        - mesa-vulkan-drivers
+        - mesa-va-drivers
+        - libinput
+        - vulkan-tools
+        - mesa-demos
+        - xorg-x11-server-Xorg
+        - xorg-x11-server-Xwayland
+        - xorg-x11-drv-amdgpu
+        - xorg-x11-drv-libinput
+        - xorg-x11-xinit
       action: install
 
 files:
@@ -168,12 +190,25 @@ actions:
       # Sans bureau, le boot doit atterrir sur un shell : autologin du compte
       # ps5 sur tty1 (sudo sans mot de passe), puis le shell lance le menu
       # d'installation du bureau au premier login (voir post-files).
-      install -d /etc/systemd/system/getty@tty1.service.d
-      cat > /etc/systemd/system/getty@tty1.service.d/autologin.conf <<'EOF'
+      # Le noyau PS5 expose la console sur ttyTitania0 (le framebuffer de la
+      # machine), pas sur un VT classique : un getty limite a tty1 reste
+      # invisible (ecran fige sur le log de boot, curseur, aucune commande).
+      # Le drop-in est donc pose sur le *modele* getty@.service pour couvrir
+      # toutes les instances, y compris celle que systemd cree pour
+      # console=ttyTitania0, et sur serial-getty@.service au cas ou systemd
+      # classerait cette console comme serie.
+      for tpl in getty serial-getty; do
+          install -d "/etc/systemd/system/${tpl}@.service.d"
+          cat > "/etc/systemd/system/${tpl}@.service.d/autologin.conf" <<'EOF'
       [Service]
       ExecStart=
-      ExecStart=-/sbin/agetty --autologin ps5 --noclear %I $TERM
+      ExecStart=-/sbin/agetty --autologin ps5 --noclear %I linux
       EOF
+      done
+      # VT de secours : Ctrl+Alt+F2 / F3 donnent aussi un shell ps5.
+      for vt in tty1 tty2 tty3; do
+          systemctl enable "getty@$vt.service" || true
+      done
 
       # --- Compilation et installation manuelle de ps5-linux-tools ---
       git clone https://github.com/ps5-linux/ps5-linux-tools /tmp/ps5-linux-tools
@@ -225,9 +260,12 @@ actions:
       ==============================================================
         Utilisateur : ps5     mot de passe : ps5     sudo : sans mot de passe
 
-        Reseau   : nmtui                     (Wi-Fi / Ethernet)
+        Reseau   : nmtui                     (Wi-Fi / Ethernet, DHCP auto au boot)
         Bureau   : sudo ps5-desktop-setup    (GNOME, KDE, Cinnamon, Xfce...)
         Veille   : sudo ps5-no-sleep         (coupe la veille systeme + ecran)
+        Console  : Ctrl+Alt+F2 = 2e shell    (si l'ecran reste noir)
+        Etat     : sudo ps5-desktop-setup --status   (IP, cible, gestionnaire)
+        Journal  : /var/log/ps5-network.log  (auto-configuration reseau)
         Aide     : sudo ps5-desktop-setup --list
       EOF
 
@@ -423,20 +461,68 @@ actions:
           echo "Pour repasser au graphique : sudo ps5-desktop-setup --install <environnement>"
       }
 
+      # Menu de secours en texte pur : sur certaines consoles PS5
+      # (ttyTitania0) la taille de terminal n'est pas exploitable, whiptail
+      # refuse alors de s'afficher (exit 255) et l'utilisateur se retrouve
+      # sans menu. Ce mode ne depend d'aucun terminal graphique.
+      plain_menu() {
+          local count pick target n entry
+          count=${#ENVIRONMENTS[@]}
+          while true; do
+              echo
+              echo "=== Environnements disponibles ==="
+              n=1
+              for entry in "${ENVIRONMENTS[@]}"; do
+                  printf '  %2d) %s\n' "$n" "${entry#*|}"
+                  n=$((n + 1))
+              done
+              printf '  %2d) Reseau (nmtui)\n' "$n"
+              printf '  %2d) Afficher l etat\n' "$((n + 1))"
+              printf '  %2d) Rester en console\n' "$((n + 2))"
+              echo
+              read -r -p "Choix (numero, Entree pour quitter) : " pick || return 0
+              case "$pick" in
+                  ''|*[!0-9]*) return 0 ;;
+              esac
+              if [ "$pick" -ge 1 ] && [ "$pick" -le "$count" ]; then
+                  target="${ENVIRONMENTS[$((pick - 1))]%%|*}"
+                  clear
+                  install_group "$target" || {
+                      echo
+                      read -r -p "Entree pour revenir au menu... " _ || true
+                  }
+              elif [ "$pick" -eq "$((count + 1))" ]; then
+                  nmtui || true
+              elif [ "$pick" -eq "$((count + 2))" ]; then
+                  clear
+                  show_status
+                  read -r -p "Entree pour revenir au menu... " _ || true
+              elif [ "$pick" -eq "$((count + 3))" ]; then
+                  set_console
+                  return 0
+              fi
+          done
+      }
+
+      wait_network() {
+          local i
+          for i in $(seq 1 10); do
+              [ "$(network_state 2>/dev/null)" = connected ] && return 0
+              sleep 1
+          done
+          return 0
+      }
+
       run_menu() {
           need_root
-          local choice
-          if ! command -v whiptail >/dev/null 2>&1; then
-              echo "whiptail (paquet newt) est absent : utilisez --list puis --install <id>." >&2
-              return 1
+          local choice rc
+          if ! command -v whiptail >/dev/null 2>&1 || [ ! -t 0 ]; then
+              plain_menu
+              return 0
           fi
 
           # Au premier boot le reseau peut mettre quelques secondes a monter.
-          local i
-          for i in 1 2 3 4 5 6 7 8 9 10; do
-              [ "$(network_state 2>/dev/null)" = connected ] && break
-              sleep 1
-          done
+          wait_network
 
           while true; do
               local net
@@ -464,7 +550,14 @@ actions:
                   "reseau" "Reseau : se connecter (nmtui)" \
                   "status" "Afficher l'etat actuel" \
                   "console" "Ne rien installer - rester en console" \
-                  3>&1 1>&2 2>&3) || return 0
+                  3>&1 1>&2 2>&3)
+              rc=$?
+              if [ "$rc" -eq 255 ]; then
+                  echo "whiptail ne peut pas s'afficher sur cette console (TERM=${TERM:-inconnu}) : menu texte." >&2
+                  plain_menu
+                  return 0
+              fi
+              [ "$rc" -ne 0 ] && return 0
 
               case "$choice" in
                   reseau)
@@ -756,3 +849,144 @@ actions:
       depmod -a "$KVER"
       /etc/kernel/postinst.d/zz-update-boot "$KVER" "/boot/vmlinuz-$KVER" || true
       systemctl enable ps5-iw620.service
+
+      # --- Reseau : auto-configuration au boot (DHCP sur toutes les cartes) ---
+      # NetworkManager cree bien un profil par carte, mais le nom de
+      # l'interface PS5 varie (em1, eth0...) et un profil absent ou en echec
+      # laisse la machine sans adresse : on force un profil DHCP autoconnect
+      # par interface filaire, on allume la radio WiFi, puis on attend une IP
+      # (avec dhclient en dernier recours). Journal : /var/log/ps5-network.log
+      install -d /etc/NetworkManager/conf.d
+      cat > /etc/NetworkManager/conf.d/99-ps5.conf <<'EOF'
+      [connectivity]
+      enabled=false
+      EOF
+      cat > /usr/local/sbin/ps5-network-setup <<'SCRIPT'
+      #!/bin/bash
+      # ps5-network-setup - auto-configuration reseau du boot.
+      set -u
+      LOG=/var/log/ps5-network.log
+      log() { printf '%s %s\n' "$(date -u '+%F %T')" "$*" >>"$LOG"; }
+      : >"$LOG"
+
+      systemctl start NetworkManager 2>/dev/null || true
+      for i in $(seq 1 20); do
+          [ "$(nmcli -t -f RUNNING general 2>/dev/null)" = running ] && break
+          sleep 1
+      done
+
+      eth_devs() {
+          nmcli -t -f DEVICE,TYPE device 2>/dev/null \
+              | awk -F: '$2=="ethernet" && $1!="" {print $1}'
+      }
+
+      has_ip() {
+          ip -brief address show scope global 2>/dev/null | grep -q ' inet '
+      }
+
+      # Un profil DHCP autoconnect par carte filaire.
+      for dev in $(eth_devs); do
+          nmcli device set "$dev" managed yes >>"$LOG" 2>&1 || true
+          if nmcli -t -f NAME,DEVICE connection show 2>/dev/null | grep -q ":${dev}$"; then
+              log "profil existant pour $dev"
+          else
+              nmcli connection add type ethernet ifname "$dev" \
+                  con-name "PS5-Ethernet-$dev" ipv4.method auto \
+                  ipv6.method auto autoconnect yes >>"$LOG" 2>&1 || true
+              log "profil DHCP cree pour $dev"
+          fi
+          nmcli device connect "$dev" >>"$LOG" 2>&1 || true
+      done
+
+      # WiFi interne : radio allumee, autoconnexion des profils connus.
+      rfkill unblock all 2>/dev/null || true
+      nmcli radio wifi on 2>/dev/null || true
+      for name in $(nmcli -t -f NAME,TYPE connection show 2>/dev/null \
+              | awk -F: '$2=="802-11-wireless" {print $1}'); do
+          nmcli connection modify "$name" connection.autoconnect yes >>"$LOG" 2>&1 || true
+      done
+
+      # Attente d'une adresse (DHCP peut prendre quelques secondes).
+      for i in $(seq 1 25); do
+          has_ip && break
+          sleep 1
+      done
+
+      # Dernier recours si NetworkManager n'a rien obtenu.
+      if ! has_ip; then
+          for dev in $(eth_devs); do
+              log "dhclient de secours sur $dev"
+              timeout 20 dhclient -1 "$dev" >>"$LOG" 2>&1 || true
+          done
+      fi
+
+      log "etat=$(nmcli -t -f STATE general 2>/dev/null) ip=$(ip -brief address show scope global 2>/dev/null | tr '\n' ' ')"
+      exit 0
+      SCRIPT
+      chmod 0755 /usr/local/sbin/ps5-network-setup
+      cat > /etc/systemd/system/ps5-network-setup.service <<'EOF'
+      [Unit]
+      Description=PS5 network auto-configuration (DHCP autoconnect)
+      Wants=NetworkManager.service
+      After=NetworkManager.service ps5-iw620.service
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/ps5-network-setup
+      RemainAfterExit=yes
+
+      [Install]
+      WantedBy=multi-user.target
+      EOF
+      systemctl enable ps5-network-setup.service
+
+      # --- Console : filet de securite si aucun getty n'est visible ---
+      # Verifie la console active (ttyTitania0 ou tty1) et y lance un agetty
+      # autologin ps5 si aucun n'y tourne. En mode graphique il ne fait rien :
+      # le gestionnaire de session occupe la console.
+      cat > /usr/local/sbin/ps5-console-getty <<'SCRIPT'
+      #!/bin/bash
+      set -u
+
+      # Laisse le gestionnaire de session / getty de systemd demarrer.
+      sleep 5
+      if [ "$(systemctl get-default 2>/dev/null)" = graphical.target ]; then
+          exec sleep infinity
+      fi
+
+      active=""
+      for t in $(cat /sys/class/tty/console/active 2>/dev/null); do
+          case "$t" in
+              tty0|"") continue ;;
+          esac
+          [ -c "/dev/$t" ] || continue
+          active="$t"
+          break
+      done
+      [ -n "$active" ] || active=tty1
+
+      # Ne pas doubler un getty deja present sur cette console.
+      while :; do
+          if pgrep -f "agetty.*${active}" >/dev/null 2>&1; then
+              sleep 10
+              continue
+          fi
+          /sbin/agetty --autologin ps5 --noclear "$active" linux || sleep 3
+      done
+      SCRIPT
+      chmod 0755 /usr/local/sbin/ps5-console-getty
+      cat > /etc/systemd/system/ps5-console.service <<'EOF'
+      [Unit]
+      Description=PS5 console autologin (active console)
+      After=systemd-user-sessions.service getty.target
+
+      [Service]
+      Type=simple
+      ExecStart=/usr/local/sbin/ps5-console-getty
+      Restart=always
+      RestartSec=2
+
+      [Install]
+      WantedBy=multi-user.target
+      EOF
+      systemctl enable ps5-console.service
