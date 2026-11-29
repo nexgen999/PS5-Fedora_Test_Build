@@ -60,7 +60,7 @@ on:
         type: boolean
         default: false
       fedora-minimal_setup:
-        description: 'fedora-minimal_setup — CLI/SSH (ps5-fedora-minimal_setup)'
+        description: 'fedora-minimal_setup — CLI/SSH + menu d''installation de bureau (ps5-fedora-minimal_setup)'
         type: boolean
         default: false
       fedora-miraclewm_edition:

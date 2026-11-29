@@ -68,6 +68,9 @@ almost always consequences.
 | GNOME asks for the setup wizard again | missing marker | `/home/ps5/.config/gnome-initial-setup-done` must exist |
 | X11 apps do not start | `echo $XDG_SESSION_TYPE`, `ls /usr/bin/Xwayland` | XWayland is installed; check the `xorg-x11-server-Xwayland` package |
 | No internal WiFi | `systemctl status ps5-iw620`, `dmesg | grep -i moal` | firmware expected in the ESP (`nxp/pcieuartiw620_combo_v1.bin`); `nmcli radio wifi on` |
+| Minimal console has no prompt / no usable command | the minimal edition boots to `multi-user.target` | from this version `tty1` opens a `ps5` shell directly (password `ps5`, passwordless sudo) with the desktop menu; otherwise `Ctrl+Alt+F2` then `ps5`/`ps5` |
+| No network on the minimal edition | `nmcli -t -f STATE general`, `nmcli device status` | first-boot “Network” menu entry or `sudo nmtui`; internal WiFi via `systemctl status ps5-iw620` |
+| Desktop installation fails from the menu | `dnf` has no Internet or the group is unavailable | `sudo ps5-desktop-setup --list`, log `/var/log/ps5-desktop-setup.log`, `sudo dnf makecache` then retry |
 | Fan/boost inactive | `systemctl status ps5-performance`, `ps5_control --fan on` | the binary is in `/usr/local/sbin/ps5_control`, oneshot service |
 | PS5 Fedora Manager missing | `ls /usr/share/applications | grep -i ps5` | the install block is in `post-files`; `update-desktop-database` |
 | Wrong resolution / no Vulkan | `vulkaninfo --summary` | Mesa AMD must be present; PS5 firmware issues are out of scope |

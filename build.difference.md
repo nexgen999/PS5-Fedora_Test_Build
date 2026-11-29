@@ -14,7 +14,7 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | `dev_edition` | `ps5-fedora-dev_edition` | 189 | 23 | 0 | 0 | 0 | 0 |
 | `gaming_edition` | `ps5-fedora-gaming_edition` | 176 | 26 | 0 | 0 | 0 | 0 |
 | `kde_edition` | `ps5-fedora-kde_edition` | 137 | 23 | 0 | 0 | 0 | 0 |
-| `minimal_setup` | `ps5-fedora-minimal_setup` | 40 | 9 | 0 | 0 | 0 | 0 |
+| `minimal_setup` | `ps5-fedora-minimal_setup` | 58 | 12 | 0 | 0 | 0 | 0 |
 | `miraclewm_edition` | `ps5-fedora-miraclewm_edition` | 137 | 23 | 0 | 0 | 0 | 0 |
 | `niri_edition` | `ps5-fedora-niri_edition` | 137 | 23 | 0 | 0 | 0 | 0 |
 | `sway_edition` | `ps5-fedora-sway_edition` | 137 | 23 | 0 | 0 | 0 | 0 |
@@ -138,7 +138,7 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | `samba-client` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
 | `samba` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
 | `nfs-utils` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `ethtool` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
+| `ethtool` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `nmap-ncat` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `bind-utils` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `curl` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -197,7 +197,7 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | `ibus-gtk4` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
 | `bash-completion` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `zenity` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
-| `newt` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |
+| `newt` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `openssh-server` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `sudo` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `nano` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -230,6 +230,22 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | `hicolor-icon-theme` |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `glib2` |  | ✓ | ✓ |  |  |  |  |  |  |  |  |  |  |
 | `p7zip` |  | ✓ | ✓ | ✓ |  |  |  | ✓ |  | ✓ | ✓ | ✓ |  |
+| `NetworkManager-tui` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `dhcp-client` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `iproute` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `iputils` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `openssh-clients` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `chrony` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `procps-ng` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `psmisc` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `less` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `findutils` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `gawk` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `sed` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `grep` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `rsync` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `unzip` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| `bzip2` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `dnf-plugins-core` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `tar` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | `xz` |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
@@ -276,7 +292,10 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | KDE Plasma 6 (Wayland) à la place de GNOME |  |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | Session graphique (KDE Plasma Wayland, CUPS, Bluetooth) |  |  |  |  |  |  |  | ✓ |  |  |  |  |  |
 | Autologin SDDM (Plasma Wayland) |  |  |  |  |  |  |  | ✓ |  |  |  |  |  |
+| Console directement utilisable |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | Default user |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| Menu d'installation d'un environnement de bureau |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
+| Shell de la console : accueil + menu au premier login |  |  |  |  |  |  |  |  | ✓ |  |  |  |  |
 | Miracle WM (Wayland, tiling) à la place de GNOME |  |  |  |  |  |  |  |  |  | ✓ |  |  |  |
 | Session graphique (Miracle WM Wayland, CUPS, Bluetooth) |  |  |  |  |  |  |  |  |  | ✓ |  |  |  |
 | Autologin SDDM (Miracle WM) |  |  |  |  |  |  |  |  |  | ✓ |  |  |  |
@@ -328,9 +347,9 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 
 ### `minimal_setup` — `ps5-fedora-minimal_setup`
 
-- **Paquets en plus de la base** : `dnf-plugins-core`, `tar`, `xz`
-- **Paquets retirés de la base** : 157 (voir le tableau)
-- **Blocs propres à l'édition** : Default user
+- **Paquets en plus de la base** : `NetworkManager-tui`, `dhcp-client`, `iproute`, `iputils`, `openssh-clients`, `chrony`, `procps-ng`, `psmisc`, `less`, `findutils`, `gawk`, `sed`, `grep`, `rsync`, `unzip`, `bzip2`, `dnf-plugins-core`, `tar`, `xz`
+- **Paquets retirés de la base** : 155 (voir le tableau)
+- **Blocs propres à l'édition** : Console directement utilisable, Default user, Menu d'installation d'un environnement de bureau, Shell de la console : accueil + menu au premier login
 
 ### `miraclewm_edition` — `ps5-fedora-miraclewm_edition`
 

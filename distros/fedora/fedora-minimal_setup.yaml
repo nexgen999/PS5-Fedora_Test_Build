@@ -2,7 +2,7 @@ image:
   name: ps5-fedora-minimal_setup
   distribution: fedora
   release: "45"
-  description: Fedora minimal CLI setup for PS5 - no desktop session (SSH, NetworkManager, kernel + hardware tooling)
+  description: Fedora minimal CLI setup for PS5 - console + SSH, plus a first-boot menu that installs any Fedora desktop environment (Workstation/GNOME, KDE, Cinnamon...) and switches to graphical.target
   architecture: x86_64
 
 source:
@@ -28,6 +28,30 @@ packages:
         - openssh-server
         - bind-utils
         - nmap-ncat
+
+        # Console utilisable sans effort : nmtui pour le Wi-Fi / Ethernet,
+        # client DHCP, diagnostic IP, heure juste (TLS de dnf) et client SSH.
+        - NetworkManager-tui
+        - dhcp-client
+        - iproute
+        - iputils
+        - ethtool
+        - openssh-clients
+        - chrony
+
+        # Menu d'installation du bureau (whiptail) et outils de console
+        # attendus dès le premier login.
+        - newt
+        - procps-ng
+        - psmisc
+        - less
+        - findutils
+        - gawk
+        - sed
+        - grep
+        - rsync
+        - unzip
+        - bzip2
 
         # Base system & tools
         - bash-completion
@@ -137,7 +161,19 @@ actions:
       enable_unit sshd
       enable_unit NetworkManager
       enable_unit avahi-daemon
+      enable_unit chronyd
       systemctl set-default multi-user.target
+
+      # --- Console directement utilisable ---
+      # Sans bureau, le boot doit atterrir sur un shell : autologin du compte
+      # ps5 sur tty1 (sudo sans mot de passe), puis le shell lance le menu
+      # d'installation du bureau au premier login (voir post-files).
+      install -d /etc/systemd/system/getty@tty1.service.d
+      cat > /etc/systemd/system/getty@tty1.service.d/autologin.conf <<'EOF'
+      [Service]
+      ExecStart=
+      ExecStart=-/sbin/agetty --autologin ps5 --noclear %I $TERM
+      EOF
 
       # --- Compilation et installation manuelle de ps5-linux-tools ---
       git clone https://github.com/ps5-linux/ps5-linux-tools /tmp/ps5-linux-tools
@@ -176,6 +212,342 @@ actions:
       echo "ps5:ps5" | chpasswd
       echo "%wheel ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/wheel
       chown -R ps5:ps5 /home/ps5
+
+      # --- Menu d'installation d'un environnement de bureau ---
+      # L'image reste un socle console, mais `sudo ps5-desktop-setup` (et le
+      # menu lancé automatiquement au premier login sur tty1) installe
+      # n'importe quel groupe comps Fedora, active un gestionnaire de session
+      # et bascule le boot sur graphical.target.
+      install -d /etc/ps5
+      cat > /etc/ps5/motd <<'EOF'
+      ==============================================================
+        PS5 Fedora - edition minimale (console / SSH)
+      ==============================================================
+        Utilisateur : ps5     mot de passe : ps5     sudo : sans mot de passe
+
+        Reseau   : nmtui                     (Wi-Fi / Ethernet)
+        Bureau   : sudo ps5-desktop-setup    (GNOME, KDE, Cinnamon, Xfce...)
+        Veille   : sudo ps5-no-sleep         (coupe la veille systeme + ecran)
+        Aide     : sudo ps5-desktop-setup --list
+      EOF
+
+      cat > /usr/local/sbin/ps5-desktop-setup <<'SCRIPT'
+      #!/bin/bash
+      # ps5-desktop-setup - installe un environnement de bureau complet sur
+      # l'image minimale PS5 Fedora, puis bascule le boot en mode graphique.
+      #
+      #   sudo ps5-desktop-setup                 menu interactif
+      #   sudo ps5-desktop-setup --install ID    installe un groupe comps
+      #   sudo ps5-desktop-setup --console       revient au boot en console
+      #   sudo ps5-desktop-setup --list          liste les environnements
+      #   sudo ps5-desktop-setup --status        affiche l'etat actuel
+      #   sudo ps5-desktop-setup --reset         reaffiche le menu au login
+      #
+      # ID est un identifiant comps : workstation-product-environment,
+      # kde-desktop-environment, cinnamon-desktop-environment, etc.
+      set -u
+      set -o pipefail
+
+      SELF=/usr/local/sbin/ps5-desktop-setup
+      STATE_DIR=/etc/ps5
+      DONE_FILE=$STATE_DIR/desktop-setup-done
+      CHOICE_FILE=$STATE_DIR/desktop-environment
+      LOG=/var/log/ps5-desktop-setup.log
+
+      # "ID comps|libelle affiche dans le menu"
+      ENVIRONMENTS=(
+          "workstation-product-environment|Fedora Workstation - GNOME complet"
+          "kde-desktop-environment|KDE Plasma"
+          "cinnamon-desktop-environment|Cinnamon (X11)"
+          "mate-desktop-environment|MATE (X11)"
+          "xfce-desktop-environment|Xfce"
+          "lxde-desktop-environment|LXDE"
+          "lxqt-desktop-environment|LXQt"
+          "budgie-desktop-environment|Budgie"
+          "cosmic-desktop-environment|COSMIC"
+          "i3-desktop-environment|i3 (tuiles, X11)"
+          "sway-desktop-environment|Sway (tuiles, Wayland)"
+          "miraclewm-desktop-environment|Miracle WM (Wayland)"
+          "sugar-desktop-environment|Sugar"
+          "phosh-desktop-environment|Phosh (interface mobile)"
+          "basic-desktop-environment|Bureau de base (leger, sans session complete)"
+      )
+
+      usage() {
+          cat <<'EOF'
+      ps5-desktop-setup - installateur d'environnement de bureau (image minimale PS5)
+
+        sudo ps5-desktop-setup                 menu interactif
+        sudo ps5-desktop-setup --install ID    installe un groupe comps
+        sudo ps5-desktop-setup --console       revient au boot en console
+        sudo ps5-desktop-setup --list          liste les environnements
+        sudo ps5-desktop-setup --status        affiche l'etat actuel
+        sudo ps5-desktop-setup --reset         reaffiche le menu au login
+      EOF
+      }
+
+      need_root() {
+          if [ "$(id -u)" -ne 0 ]; then
+              exec sudo -- "$SELF" "$@"
+          fi
+      }
+
+      label_of() {
+          local entry
+          for entry in "${ENVIRONMENTS[@]}"; do
+              if [ "${entry%%|*}" = "$1" ]; then
+                  printf '%s' "${entry#*|}"
+                  return 0
+              fi
+          done
+          return 1
+      }
+
+      list_environments() {
+          local entry
+          printf '%-36s %s\n' "ID comps" "Environnement"
+          for entry in "${ENVIRONMENTS[@]}"; do
+              printf '%-36s %s\n' "${entry%%|*}" "${entry#*|}"
+          done
+      }
+
+      display_manager() {
+          local dm
+          for dm in gdm sddm lightdm greetd ly; do
+              if [ -e "/usr/lib/systemd/system/$dm.service" ] || [ -e "/lib/systemd/system/$dm.service" ]; then
+                  printf '%s' "$dm"
+                  return 0
+              fi
+          done
+          return 1
+      }
+
+      network_state() {
+          if ! command -v nmcli >/dev/null 2>&1; then
+              printf 'NetworkManager absent'
+              return 1
+          fi
+          nmcli -t -f STATE general 2>/dev/null || printf 'inconnu'
+      }
+
+      show_status() {
+          local dm addrs
+          printf 'Systeme          : %s\n' "$(uname -srm)"
+          printf 'Cible par defaut : %s\n' "$(systemctl get-default 2>/dev/null || echo inconnue)"
+          if [ -s "$CHOICE_FILE" ]; then
+              printf 'Environnement    : %s (%s)\n' "$(cat "$CHOICE_FILE")" "$(label_of "$(cat "$CHOICE_FILE")" || echo inconnu)"
+          else
+              printf 'Environnement    : aucun (mode console)\n'
+          fi
+          if dm=$(display_manager); then
+              printf 'Gestionnaire     : %s\n' "$dm"
+          else
+              printf 'Gestionnaire     : aucun (mode console)\n'
+          fi
+          printf 'Reseau           : %s\n' "$(network_state || true)"
+          addrs=$(ip -brief address show scope global 2>/dev/null | awk '{print $1"="$3}' | paste -sd' ' -)
+          printf 'Adresses IP      : %s\n' "${addrs:-aucune}"
+      }
+
+      install_group() {
+          local group=$1 dm
+          need_root --install "$group"
+          if ! label_of "$group" >/dev/null; then
+              echo "Environnement inconnu : $group" >&2
+              echo "Identifiants acceptes :" >&2
+              list_environments >&2
+              return 2
+          fi
+
+          install -d "$STATE_DIR"
+          echo
+          echo "==> Installation de $(label_of "$group") (@$group)"
+          echo "    Journal complet : $LOG"
+          echo
+          echo "=== $(date -u '+%Y-%m-%d %H:%M:%S UTC') - $group ===" >>"$LOG"
+          dnf makecache >>"$LOG" 2>&1 || true
+          if ! dnf install -y --allowerasing --skip-unavailable "@$group" 2>&1 | tee -a "$LOG"; then
+              echo
+              echo "Echec de l'installation. Pistes :" >&2
+              echo "  - reseau : menu 'Reseau' (nmtui) ou 'sudo nmcli device wifi connect <SSID>'" >&2
+              echo "  - depot : 'sudo dnf makecache' puis relancer" >&2
+              echo "  - detail : tail -n 40 $LOG" >&2
+              return 1
+          fi
+
+          printf '%s\n' "$group" >"$CHOICE_FILE"
+
+          # Gestionnaire de session : gdm en priorite (il demarre aussi les
+          # sessions KDE, Cinnamon...), sinon celui fourni par le groupe.
+          if dm=$(display_manager); then
+              systemctl enable --force "$dm.service" >>"$LOG" 2>&1 || true
+              systemctl set-default graphical.target
+              if [ "$dm" = gdm ]; then
+                  install -d /etc/gdm
+                  cat > /etc/gdm/custom.conf <<'EOF'
+      [daemon]
+      AutomaticLoginEnable=True
+      AutomaticLogin=ps5
+      EOF
+                  # Pas d'assistant de premiere configuration GNOME : le
+                  # compte ps5 existe deja et le reseau est deja configure.
+                  install -d -o ps5 -g ps5 /home/ps5/.config
+                  echo 'yes' > /home/ps5/.config/gnome-initial-setup-done
+                  chown ps5:ps5 /home/ps5/.config/gnome-initial-setup-done
+              fi
+              echo "Gestionnaire de session : $dm active, boot sur graphical.target."
+          else
+              echo "Attention : ce groupe ne fournit aucun gestionnaire de session."
+              echo "Le systeme reste en console ; choisissez un environnement complet."
+              systemctl set-default multi-user.target
+          fi
+
+          # La veille vient d'etre reinstallee par le bureau : on la recoupe.
+          if [ -x /usr/local/sbin/ps5-no-sleep ]; then
+              /usr/local/sbin/ps5-no-sleep >>"$LOG" 2>&1 || true
+          fi
+
+          date -u '+%Y-%m-%d %H:%M:%S UTC' >"$DONE_FILE"
+          echo
+          echo "==> Termine. Redemarrez pour demarrer $(label_of "$group") :"
+          echo "    sudo reboot"
+      }
+
+      set_console() {
+          need_root --console
+          install -d "$STATE_DIR"
+          systemctl set-default multi-user.target
+          printf 'console\n' >"$CHOICE_FILE"
+          date -u '+%Y-%m-%d %H:%M:%S UTC' >"$DONE_FILE"
+          echo "Boot en mode console (multi-user.target)."
+          echo "Pour repasser au graphique : sudo ps5-desktop-setup --install <environnement>"
+      }
+
+      run_menu() {
+          need_root
+          local choice
+          if ! command -v whiptail >/dev/null 2>&1; then
+              echo "whiptail (paquet newt) est absent : utilisez --list puis --install <id>." >&2
+              return 1
+          fi
+
+          # Au premier boot le reseau peut mettre quelques secondes a monter.
+          local i
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+              [ "$(network_state 2>/dev/null)" = connected ] && break
+              sleep 1
+          done
+
+          while true; do
+              local net
+              net=$(network_state 2>/dev/null || true)
+              choice=$(whiptail --title "PS5 Fedora - environnement de bureau" \
+                  --backtitle "Installation complete : groupe comps + gestionnaire de session + boot graphique" \
+                  --cancel-button "Quitter" --ok-button "Installer" \
+                  --menu "Reseau : ${net}. Un environnement complet requiert Internet.\nChoisissez ce que vous voulez installer :" \
+                  22 78 14 \
+                  "workstation-product-environment" "Fedora Workstation - GNOME complet" \
+                  "kde-desktop-environment" "KDE Plasma" \
+                  "cinnamon-desktop-environment" "Cinnamon (X11)" \
+                  "mate-desktop-environment" "MATE (X11)" \
+                  "xfce-desktop-environment" "Xfce" \
+                  "lxde-desktop-environment" "LXDE" \
+                  "lxqt-desktop-environment" "LXQt" \
+                  "budgie-desktop-environment" "Budgie" \
+                  "cosmic-desktop-environment" "COSMIC" \
+                  "i3-desktop-environment" "i3 (tuiles, X11)" \
+                  "sway-desktop-environment" "Sway (tuiles, Wayland)" \
+                  "miraclewm-desktop-environment" "Miracle WM (Wayland)" \
+                  "sugar-desktop-environment" "Sugar" \
+                  "phosh-desktop-environment" "Phosh (interface mobile)" \
+                  "basic-desktop-environment" "Bureau de base (leger)" \
+                  "reseau" "Reseau : se connecter (nmtui)" \
+                  "status" "Afficher l'etat actuel" \
+                  "console" "Ne rien installer - rester en console" \
+                  3>&1 1>&2 2>&3) || return 0
+
+              case "$choice" in
+                  reseau)
+                      nmtui || true
+                      ;;
+                  status)
+                      clear
+                      show_status
+                      read -r -p "Entree pour revenir au menu... " _ || true
+                      ;;
+                  console)
+                      set_console
+                      return 0
+                      ;;
+                  *)
+                      clear
+                      install_group "$choice" || {
+                          echo
+                          read -r -p "Entree pour revenir au menu... " _ || true
+                      }
+                      ;;
+              esac
+          done
+      }
+
+      case "${1:-}" in
+          --list|-l)
+              list_environments
+              ;;
+          --status|-s)
+              show_status
+              ;;
+          --install|-i)
+              if [ $# -lt 2 ]; then
+                  echo "Usage : $SELF --install <environnement> (voir --list)" >&2
+                  exit 2
+              fi
+              install_group "$2"
+              ;;
+          --console|-c)
+              set_console
+              ;;
+          --reset|-r)
+              need_root --reset
+              rm -f "$DONE_FILE"
+              echo "Le menu reapparaitra au prochain login (ou lancez $SELF)."
+              ;;
+          --help|-h)
+              usage
+              ;;
+          "")
+              run_menu
+              ;;
+          *)
+              echo "Option inconnue : $1" >&2
+              usage >&2
+              exit 2
+              ;;
+      esac
+      SCRIPT
+      chmod 0755 /usr/local/sbin/ps5-desktop-setup
+      ln -sf /usr/local/sbin/ps5-desktop-setup /usr/local/bin/ps5-desktop-setup 2>/dev/null || true
+
+      # --- Shell de la console : accueil + menu au premier login ---
+      cat > /home/ps5/.bash_profile <<'EOF'
+      # ~/.bash_profile - console PS5 : accueil et menu bureau au premier boot
+      if [ -r ~/.bashrc ]; then
+          . ~/.bashrc
+      fi
+      if [ -t 0 ] && [ -t 1 ]; then
+          setterm --blank 0 --powersave off 2>/dev/null || true
+          if [ -r /etc/ps5/motd ]; then
+              clear
+              cat /etc/ps5/motd
+              echo
+          fi
+          if [ ! -e /etc/ps5/desktop-setup-done ] && [ -z "${PS5_NO_MENU:-}" ]; then
+              /usr/local/sbin/ps5-desktop-setup || true
+          fi
+      fi
+      EOF
+      chown ps5:ps5 /home/ps5/.bash_profile
+      chmod 0644 /home/ps5/.bash_profile
 
       # zram swap
       printf '[zram0]\nzram-size = ram / 2\ncompression-algorithm = zstd\n' > /etc/systemd/zram-generator.conf

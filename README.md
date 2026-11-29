@@ -135,7 +135,7 @@ one CI run are published together in a single release):
 | Desktop | `fedora-desktop_edition.yaml` | `ps5-fedora-desktop_edition` | GNOME desktop without the dev toolchain or gaming stack |
 | Gaming | `fedora-gaming_edition.yaml` | `ps5-fedora-gaming_edition` | GNOME + Steam, Gamescope, MangoHud, GameMode, 32-bit Mesa, Decky Loader |
 | Dev | `fedora-dev_edition.yaml` | `ps5-fedora-dev_edition` | GNOME + full toolchain (gcc, cmake, meson, gdb, rpm-build, Python, git) |
-| Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | CLI only (no graphical session): SSH, NetworkManager, kernel and hardware tooling |
+| Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | CLI/SSH console with autologin + first-boot menu to install any Fedora desktop (Workstation, KDE, Cinnamon…) and switch to graphical.target |
 | Test | `fedora-test_build.yaml` | `ps5-fedora-test_build` | Everything: desktop, mobile, print/scan, codecs, dev tools and gaming stack |
 
 ```bash

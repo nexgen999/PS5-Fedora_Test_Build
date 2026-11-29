@@ -20,7 +20,7 @@ nom de l'image et des archives vient de `image.name` dans le YAML.
 | Dev | `fedora-dev_edition.yaml` | `ps5-fedora-dev_edition` | 189 | GNOME (Wayland) | GDM + autologin |
 | Gaming | `fedora-gaming_edition.yaml` | `ps5-fedora-gaming_edition` | 176 | GNOME (Wayland) | GDM + autologin |
 | Test | `fedora-test_build.yaml` | `ps5-fedora-test_build` | 194 | GNOME (Wayland) | GDM + autologin |
-| Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 40 | aucune (CLI) | console / SSH |
+| Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 58 | aucune au départ (CLI + menu d'installation) | console (autologin) / SSH |
 | COSMIC | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` | 137 | COSMIC (Wayland) | cosmic-greeter (greetd) |
 | KDE | `fedora-kde_edition.yaml` | `ps5-fedora-kde_edition` | 137 | Plasma 6 (Wayland) | SDDM |
 | Cinnamon | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` | 145 | Cinnamon (X11) | LightDM + autologin |
@@ -162,12 +162,34 @@ socle X11 complet et l'agent polkit graphique nécessaire à `pkexec` :
 - Chaque édition **échoue explicitement** si le bureau n'est pas installé : pas d'image
   sans session graphique.
 
-## Minimal — `fedora-minimal_setup.yaml` → 40 paquets
+## Minimal — `fedora-minimal_setup.yaml` → 58 paquets
 
-Aucune session graphique : SSH, NetworkManager (+ WiFi), noyau PS5, fan/boost, WiFi
-interne, zram, grow-rootfs, `git`/`make`/`gcc` (nécessaires pour compiler `ps5_control`),
-polices console, localisation FR/EN. Pas de Flatpak, pas de codecs, pas de manager.
-Idéale comme base serveur ou pour partir d'un système nu et ajouter ce qu'on veut.
+Aucune session graphique de départ : SSH, NetworkManager (+ WiFi et `nmtui`), noyau PS5,
+fan/boost, WiFi interne, zram, grow-rootfs, `git`/`make`/`gcc` (nécessaires pour compiler
+`ps5_control`), polices console, localisation FR/EN, outils réseau (`ip`, `ping`,
+`ethtool`, `dhcp-client`) et `whiptail`. Pas de Flatpak, pas de codecs, pas de manager.
+
+Le boot arrive directement sur un shell : `tty1` est en autologin `ps5` (sudo sans mot de
+passe) et affiche un accueil avec l'état du réseau. Au premier login, un **menu
+d'installation de bureau** (`sudo ps5-desktop-setup`) propose les 15 groupes comps Fedora
+— Workstation/GNOME, KDE, Cinnamon, MATE, Xfce, LXDE, LXQt, Budgie, COSMIC, i3, Sway,
+Miracle WM, Sugar, Phosh, bureau de base — plus une entrée `nmtui` pour le réseau.
+
+Choisir un environnement installe le groupe (`dnf install -y @<groupe>`, journal dans
+`/var/log/ps5-desktop-setup.log`), active le gestionnaire de session présent (`gdm` en
+priorité, sinon `sddm`/`lightdm`/`greetd`, avec `systemctl enable --force`), règle
+`graphical.target` comme cible par défaut, ajoute l'autologin GDM pour `ps5` et réapplique
+`ps5-no-sleep`. L'option « rester en console » remet `multi-user.target`. Une fois un
+choix fait le menu ne réapparaît plus ; `sudo ps5-desktop-setup` le rouvre à tout moment
+et `--reset` le réarme au login.
+
+Équivalent en une commande, sans menu (réseau requis) :
+
+```bash
+sudo ps5-desktop-setup --list
+sudo ps5-desktop-setup --install workstation-product-environment
+sudo reboot
+```
 
 ## Choisir en une ligne
 
@@ -181,7 +203,7 @@ Idéale comme base serveur ou pour partir d'un système nu et ajouter ce qu'on v
 | Bureau Wayland non-GNOME | KDE, COSMIC, Sway, Niri ou Miracle WM |
 | Bureau X11 classique | Cinnamon |
 | Bureau Budgie (Wayland sous labwc) | Budgie |
-| Serveur / console | Minimal |
+| Serveur / console, ou base à transformer en bureau | Minimal |
 
 ## Construire une édition
 
