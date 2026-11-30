@@ -310,21 +310,30 @@ actions:
           ffmpeg ffmpeg-libs gstreamer1-plugins-bad-freeworld gstreamer1-plugins-ugly || true
 
       # --- Fedora Workstation complet (groupe comps officiel) ---
-      # Même méthode que les éditions KDE/Cinnamon/Budgie : l'environnement
-      # complet vient du groupe comps. workstation-product-environment est
-      # celui du spin Fedora Workstation : GNOME Shell, session, GDM, toutes
-      # les applications Workstation et leurs dépendances.
-      dnf install -y --allowerasing --skip-unavailable @workstation-product-environment
-      # Filet de sécurité si le groupe comps n'est pas résolu (miroir sans
-      # comps) : la session GNOME et son gestionnaire restent installés. Il ne
-      # tourne que si le groupe n'a pas fourni gnome-shell, pour ne pas
-      # réinstaller une trentaine de paquets déjà présents.
-      if [ ! -x /usr/bin/gnome-shell ]; then
+      # L'environnement comps du spin Workstation apporte GNOME Shell, la
+      # session, GDM et les applications Workstation, comme les éditions
+      # KDE/Cinnamon/Budgie le font avec leur propre environnement. S'il
+      # échoue (miroir sans comps, conflit avec les paquets PS5), on se rabat
+      # sur le groupe gnome-desktop puis sur la liste explicite : c'est la
+      # vérification finale qui décide si le bureau est bien là.
+      if dnf install -y --allowerasing --skip-unavailable @workstation-product-environment; then
+          echo "Workstation: environnement comps @workstation-product-environment installé"
+      else
+          echo "Error: @workstation-product-environment impossible, repli sur @gnome-desktop"
+          dnf install -y --skip-unavailable @gnome-desktop || true
           dnf install -y --skip-unavailable gnome-shell gnome-session gdm nautilus \
               gnome-terminal gnome-control-center gnome-software || true
       fi
-      [ -x /usr/bin/gnome-shell ] \
-          || { echo "ERREUR: GNOME Shell absent, Fedora Workstation non installé"; exit 1; }
+      # Filet de sécurité : la session GNOME et son gestionnaire restent
+      # installés même si le groupe comps n'a pas fourni gnome-shell.
+      if [ ! -x /usr/bin/gnome-shell ]; then
+          echo "Warning: gnome-shell absent après le groupe comps, installation explicite"
+          dnf install -y --skip-unavailable gnome-shell gdm || true
+      fi
+      if [ ! -x /usr/bin/gnome-shell ]; then
+          echo "Error: GNOME Shell absent (/usr/bin/gnome-shell), Fedora Workstation non installé"
+          exit 1
+      fi
 
       # --- Steam pilotes graphiques 32 bits ---
       dnf install -y mesa-vulkan-drivers.i686 mesa-dri-drivers.i686 libva.i686 || true

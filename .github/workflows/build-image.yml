@@ -432,9 +432,19 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           # Annotations are readable without a token, unlike the step log: put the
           # real error lines there so the cause is visible from the run page.
+          # Les commandes « dnf install … --skip-unavailable » matchent
+          # « unavailable » sans être des erreurs : on les écarte, sinon elles
+          # noient le vrai message (limite de 10 annotations par étape).
           diag=$(sed 's/\r$//' build.log 2>/dev/null \
-            | grep -aE 'No match for argument|nothing provides|conflicting requests|Problem:|error:|Error:|Failed|unavailable' \
-            | tail -n 9 || true)
+            | grep -aE 'No match for argument|nothing provides|conflicting requests|Problem:|error:|Error:|ERROR|ERREUR|Failed|No space left|Traceback' \
+            | grep -av -e '--skip-unavailable' \
+            | grep -av -e '^= dnf install' \
+            | tail -n 6 || true)
+          # Les dernières lignes du log complètent la liste : l'erreur réelle
+          # n'a pas toujours un mot-clé reconnaissable (exit 1 silencieux).
+          diag=$(printf '%s\n%s\n' "$diag" \
+            "$(grep -av '^[[:space:]]*$' build.log 2>/dev/null | tail -n 3 || true)" \
+            | awk 'NF && !seen[$0]++' | tail -n 9)
           [ -n "${diag//[[:space:]]/}" ] || diag=$(tail -n 9 build.log 2>/dev/null || true)
           while IFS= read -r line; do
             [ -n "${line//[[:space:]]/}" ] || continue
