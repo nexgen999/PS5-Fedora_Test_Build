@@ -34,7 +34,7 @@ message final propose `--clean` quand le cache est suspect.
 
 - Docker, avec le droit de lancer des conteneurs `--privileged`
   (`sudo usermod -aG docker $USER` puis `newgrp docker`).
-- ~30 Go d'espace libre (rootfs + noyau + image de 12 Go).
+- ~30 Go d'espace libre (rootfs + noyau + image de 12 Go, 16 Go pour Workstation GNOME).
 - Le build tourne en `linux/amd64` (`DOCKER_DEFAULT_PLATFORM` est exporté).
 
 ## Utilisation
@@ -52,7 +52,7 @@ message final propose `--clean` quand le cache est suspect.
 | `--distro` | `ubuntu2604`, `arch`, `cachyos`, `fedora`, `proxmox`, `debian`, `bazzite`, `bazzite-deck`, `batocera`, `all` | `ubuntu2604` |
 | `--variant` | nom du YAML dans `distros/<distro>/` (sans `.yaml`) | `image` |
 | `--kernel` | répertoire source du noyau déjà cloné | auto (`work/linux`) |
-| `--img-size` | taille de l'image en Mo | `12000` (`32000` pour `all`) |
+| `--img-size` | taille de l'image en Mo | `12000` (`16000` pour Workstation GNOME, `32000` pour `all`) |
 | `--clean` | supprime tous les caches puis reconstruit | off |
 | `--clean-only` | supprime les caches et sort | off |
 | `--kernel-only` | compile et empaquette le noyau, puis sort | off |

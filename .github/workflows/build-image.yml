@@ -338,6 +338,18 @@ jobs:
           name: kernel-rpm
           path: image/linux-bin
 
+      # One runner keeps the chroot, the raw disk image and the 7z volumes at
+      # once: a 16 GB edition (GNOME Workstation) needs the space the preloaded
+      # toolchains occupy, so drop the ones the build never uses.
+      - name: Free runner disk space
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          sudo apt-get clean || true
+          df -h / /tmp
+
       # A failing edition must never stop the editions that come after it, and
       # the ones that succeed must still be published. The build step is
       # therefore isolated (continue-on-error) and the remaining steps are

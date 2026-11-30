@@ -25,7 +25,7 @@ en découlent presque toujours.
 | `dnf` échoue sur Steam/GameScope | paquets installés avant RPM Fusion | garder l'ordre des blocs : RPM Fusion d'abord, gaming ensuite |
 | Échec de compilation de `ps5-linux-tools` | `git`/`make`/`gcc` absents | ajouter ces paquets à l'édition (le YAML `minimal_setup` les a) |
 | Rootfs incohérent après une modification | cache `work/chroot-…` obsolète | relancer avec `--clean` (vide `work/`, `linux-bin/`, `cache/`, `output/`) |
-| `no space left on device` | chroot + image de 12 Go par édition | libérer de l'espace ou baisser `--img-size` |
+| `no space left on device` | chroot + image de 12 Go par édition (16 Go pour Workstation GNOME) | libérer de l'espace ou baisser `--img-size` |
 | Le noyau est recompilé à chaque fois | `linux-bin/*.rpm` absent ou supprimé | normal après `--clean` ; sinon le script réutilise le `.rpm` existant |
 
 ## CI / GitHub Actions

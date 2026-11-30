@@ -69,7 +69,7 @@ sudo dd if=output/ps5-ubuntu2604.img of=/dev/sdX bs=4M status=progress
 | `--distro` | `ubuntu2604`, `arch`, `cachyos`, `fedora`, or `all` | `ubuntu2604` |
 | `--variant` | Edition YAML to build, i.e. `distros/<distro>/<variant>.yaml` (see [Fedora editions](#fedora-editions)) | `image` |
 | `--kernel` | Path to kernel source directory | auto-clone version selected by PS5 patch set |
-| `--img-size` | Disk image size in MB | `12000` (`32000` for `all`) |
+| `--img-size` | Disk image size in MB | `12000` (`16000` for Workstation GNOME, `32000` for `all`) |
 | `--clean` | Remove all cached build artifacts and start fresh | off |
 | `--kernel-only` | Build and package the kernel only, then exit | off |
 | `--patches-ref` | Branch, tag, or commit SHA for patches | `v1.2` |

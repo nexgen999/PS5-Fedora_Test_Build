@@ -118,6 +118,11 @@ binary therefore exists before `post-files` enables `ps5-performance.service` (`
 then `--boost on`); both steps fail loudly if it is missing. PS5 Hardware Control, whose
 installer refuses to run as root, is installed in `post-files` as `ps5` with `--force`.
 
+It needs a **16 GB** image (instead of the 12 GB default): the complete Workstation
+environment does not fit in a 12 GB image's root partition (`No space left on device`
+while copying the rootfs). `build_image.sh` applies that size on its own; an explicit
+`--img-size` still wins.
+
 ## Alternative Wayland family (137 listed packages)
 
 These five builds share an identical base: desktop infrastructure (portals, GVfs, polkit,

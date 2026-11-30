@@ -34,7 +34,7 @@ message suggests `--clean` when the cache looks stale.
 
 - Docker, allowed to run `--privileged` containers (`sudo usermod -aG docker $USER`
   then `newgrp docker`).
-- ~30 GB free disk space (rootfs + kernel + a 12 GB image).
+- ~30 GB free disk space (rootfs + kernel + a 12 GB image, 16 GB for Workstation GNOME).
 - The build runs as `linux/amd64` (`DOCKER_DEFAULT_PLATFORM` is exported).
 
 ## Usage
@@ -52,7 +52,7 @@ message suggests `--clean` when the cache looks stale.
 | `--distro` | `ubuntu2604`, `arch`, `cachyos`, `fedora`, `proxmox`, `debian`, `bazzite`, `bazzite-deck`, `batocera`, `all` | `ubuntu2604` |
 | `--variant` | YAML stem in `distros/<distro>/` (without `.yaml`) | `image` |
 | `--kernel` | already-cloned kernel source directory | auto (`work/linux`) |
-| `--img-size` | disk image size in MB | `12000` (`32000` for `all`) |
+| `--img-size` | disk image size in MB | `12000` (`16000` for Workstation GNOME, `32000` for `all`) |
 | `--clean` | wipe every cache, then rebuild | off |
 | `--clean-only` | wipe caches and exit | off |
 | `--kernel-only` | compile and package the kernel, then exit | off |

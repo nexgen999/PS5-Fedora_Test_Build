@@ -128,6 +128,11 @@ construction). Le binaire existe donc avant que `post-files` n'active
 explicitement s'il manque. PS5 Hardware Control, dont l'installateur refuse de tourner en
 root, est installé en `post-files` en tant que `ps5` avec `--force`.
 
+Elle demande une image de **16 Go** (au lieu des 12 Go par défaut) : l'environnement
+Workstation complet ne tient pas dans la partition racine d'une image de 12 Go
+(`No space left on device` pendant la copie du rootfs). `build_image.sh` applique cette
+taille tout seul ; un `--img-size` explicite reste prioritaire.
+
 ## Famille Wayland alternative (137 paquets listés)
 
 Ces cinq builds partagent un socle identique : infrastructure de bureau (portals, GVfs,

@@ -25,7 +25,7 @@ almost always consequences.
 | `dnf` fails on Steam/GameScope | packages installed before RPM Fusion | keep the block order: RPM Fusion first, gaming later |
 | `ps5-linux-tools` fails to compile | `git`/`make`/`gcc` missing | add those packages to the edition (`minimal_setup` has them) |
 | Inconsistent rootfs after an edit | stale `work/chroot-…` cache | rerun with `--clean` (wipes `work/`, `linux-bin/`, `cache/`, `output/`) |
-| `no space left on device` | chroot + 12 GB image per edition | free space or lower `--img-size` |
+| `no space left on device` | chroot + 12 GB image per edition (16 GB for Workstation GNOME) | free space or lower `--img-size` |
 | The kernel rebuilds every time | `linux-bin/*.rpm` missing | expected after `--clean`; otherwise the script reuses the existing `.rpm` |
 
 ## CI / GitHub Actions

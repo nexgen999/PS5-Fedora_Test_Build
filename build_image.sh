@@ -22,7 +22,7 @@ usage() {
     echo "  --distro     Distribution to build: ubuntu2604, arch, cachyos, fedora, proxmox, debian, bazzite, bazzite-deck, batocera, all (default: ubuntu2604)"
     echo "  --variant    Edition YAML to build: distros/<distro>/<variant>.yaml (default: image)"
     echo "  --kernel     Path to kernel source directory (default: auto-clone to work/linux/)"
-    echo "  --img-size   Disk image size in MB (default: 12000, 32000 for --distro all)"
+    echo "  --img-size   Disk image size in MB (default: 12000, 16000 for the Workstation GNOME edition, 32000 for --distro all)"
     echo "  --clean      Remove all cached build artifacts and start from scratch"
     echo "  --clean-only Remove all cached build artifacts and exit"
     echo "  --kernel-only  Build and package the kernel only, then exit"
@@ -131,6 +131,15 @@ case "$DISTRO" in
         fi
         ;;
 esac
+
+# Fedora Workstation GNOME ajoute tout l'environnement comps
+# workstation-product-environment par-dessus le socle : le chroot ne tient plus
+# dans la partition racine d'une image de 12 Go (« No space left on device »
+# pendant la copie du rootfs). 16 Go laissent la marge nécessaire.
+if [ "$DISTRO" = "fedora" ] && [ "$VARIANT" = "fedora-workstation_gnome_edition" ] \
+    && [ "$IMG_SIZE" = "12000" ]; then
+    IMG_SIZE=16000
+fi
 
 if [ -z "$FORMAT" ]; then
     case "$DISTRO" in
