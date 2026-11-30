@@ -127,6 +127,7 @@ one CI run are published together in a single release):
 | Edition | YAML | Image | Content |
 |---------|------|-------|---------|
 | Base | `image.yaml` | `ps5-fedora` | Full desktop build (reference edition, owns the GitHub *Latest* badge) |
+| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` | Fedora Workstation complete: GNOME from `@workstation-product-environment`, Steam/gamescope/mangohud, RPM Fusion codecs, Flathub, Etcher, PS5 Fedora Manager, PS5 Hardware Control, fan/boost ON | 
 | COSMIC | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` | COSMIC desktop (greetd/cosmic-greeter) instead of GNOME, same base: codecs, printing, mobile, dev tools, PS5 tools |
 | KDE Plasma | `fedora-kde_edition.yaml` | `ps5-fedora-kde_edition` | Plasma 6 (Wayland) + KDE apps, SDDM with Wayland greeter |
 | Sway | `fedora-sway_edition.yaml` | `ps5-fedora-sway_edition` | Sway (tiling, wlroots) + Waybar/foot/rofi, SDDM Wayland greeter |

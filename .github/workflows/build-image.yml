@@ -79,6 +79,10 @@ on:
         description: 'fedora-test_build — copie de test (ps5-fedora-test_build)'
         type: boolean
         default: false
+      fedora-workstation_gnome_edition:
+        description: 'fedora-workstation_gnome_edition — Fedora Workstation GNOME complet (ps5-fedora-workstation_gnome_edition)'
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       distro:

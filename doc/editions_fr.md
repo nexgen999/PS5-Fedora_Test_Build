@@ -20,6 +20,7 @@ nom de l'image et des archives vient de `image.name` dans le YAML.
 | Dev | `fedora-dev_edition.yaml` | `ps5-fedora-dev_edition` | 189 | GNOME (Wayland) | GDM + autologin |
 | Gaming | `fedora-gaming_edition.yaml` | `ps5-fedora-gaming_edition` | 176 | GNOME (Wayland) | GDM + autologin |
 | Test | `fedora-test_build.yaml` | `ps5-fedora-test_build` | 194 | GNOME (Wayland) | GDM + autologin |
+| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` | 194 | GNOME complet Workstation (Wayland) | GDM + autologin |
 | Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 72 | aucune au départ (CLI + menu d'installation) | console (autologin) / SSH |
 | COSMIC | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` | 137 | COSMIC (Wayland) | cosmic-greeter (greetd) |
 | KDE | `fedora-kde_edition.yaml` | `ps5-fedora-kde_edition` | 137 | Plasma 6 (Wayland) | SDDM |
@@ -71,7 +72,7 @@ Commun à toutes **sauf `minimal_setup`** :
 
 ## Famille GNOME
 
-Ces cinq builds partagent le même bloc de bureau (GNOME Shell + GDM) et le même mécanisme
+Ces six builds partagent le même bloc de bureau (GNOME Shell + GDM) et le même mécanisme
 d'autologin : `/etc/gdm/custom.conf` avec `AutomaticLogin=ps5` et le marqueur
 `gnome-initial-setup-done` pour ne pas afficher l'assistant au premier boot.
 
@@ -103,6 +104,21 @@ toolchain de développement. À choisir si la PS5 sert de console de jeu.
 
 Copie complète de la base sous un autre nom, utilisée pour tester une modification sans
 toucher à l'image ni aux archives de `ps5-fedora`.
+
+### Workstation — `fedora-workstation_gnome_edition.yaml` → 194 paquets
+
+La Fedora Workstation de référence sur PS5, dans un seul fichier : GNOME est installé par
+son groupe comps officiel `@workstation-product-environment` (comme KDE, Cinnamon ou
+Budgie utilisent le leur), avec un contrôle explicite que `gnome-shell` est bien présent.
+Par-dessus : Steam, Gamescope, MangoHud, GameMode, Mesa 32 bits, codecs RPM Fusion,
+Flathub, Balena Etcher, **PS5 Fedora Manager**, **PS5 Hardware Control** (interface
+PyQt6) et fan/boost activés au boot. C'est l'édition à choisir pour « la Workstation
+complète ».
+
+Ordre garanti pour le fan : `ps5-linux-tools` est compilé (`make` puis `install.sh`) en
+`post-packages`, donc `/usr/local/sbin/ps5_control` existe avant que `post-files` n'active
+`ps5-performance.service` (`--fan on` puis `--boost on`) ; les deux étapes échouent
+explicitement si le binaire manque.
 
 ## Famille Wayland alternative (137 paquets listés)
 

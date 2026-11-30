@@ -20,6 +20,7 @@ come from `image.name` inside the YAML.
 | Dev | `fedora-dev_edition.yaml` | `ps5-fedora-dev_edition` | 189 | GNOME (Wayland) | GDM + autologin |
 | Gaming | `fedora-gaming_edition.yaml` | `ps5-fedora-gaming_edition` | 176 | GNOME (Wayland) | GDM + autologin |
 | Test | `fedora-test_build.yaml` | `ps5-fedora-test_build` | 194 | GNOME (Wayland) | GDM + autologin |
+| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` | 194 | Full Workstation GNOME (Wayland) | GDM + autologin |
 | Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 72 | none at first (CLI + desktop installer menu) | console (autologin) / SSH |
 | COSMIC | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` | 137 | COSMIC (Wayland) | cosmic-greeter (greetd) |
 | KDE | `fedora-kde_edition.yaml` | `ps5-fedora-kde_edition` | 137 | Plasma 6 (Wayland) | SDDM |
@@ -64,7 +65,7 @@ Shared by all **except `minimal_setup`**:
 
 ## GNOME family
 
-These five builds share the desktop block (GNOME Shell + GDM) and the same autologin:
+These six builds share the desktop block (GNOME Shell + GDM) and the same autologin:
 `/etc/gdm/custom.conf` with `AutomaticLogin=ps5`, plus the
 `gnome-initial-setup-done` marker so the wizard is skipped on first boot.
 
@@ -95,6 +96,20 @@ development toolchain. Pick it when the PS5 is a game console.
 
 A complete copy of the base under another name, used to try a change without touching the
 `ps5-fedora` image or archives.
+
+### Workstation — `fedora-workstation_gnome_edition.yaml` → 194 packages
+
+The reference Fedora Workstation on PS5 in a single file: GNOME comes from its official
+comps group `@workstation-product-environment` (the same way KDE, Cinnamon and Budgie use
+theirs), with an explicit check that `gnome-shell` is present. On top: Steam, Gamescope,
+MangoHud, GameMode, 32-bit Mesa, RPM Fusion codecs, Flathub, Balena Etcher, **PS5 Fedora
+Manager**, **PS5 Hardware Control** (PyQt6 UI) and fan/boost enabled at boot. Pick it for
+"the complete Workstation".
+
+Guaranteed fan ordering: `ps5-linux-tools` is built (`make`, then `install.sh`) in
+`post-packages`, so `/usr/local/sbin/ps5_control` exists before `post-files` enables
+`ps5-performance.service` (`--fan on` then `--boost on`); both steps fail loudly if the
+binary is missing.
 
 ## Alternative Wayland family (137 listed packages)
 

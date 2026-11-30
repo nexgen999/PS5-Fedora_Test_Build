@@ -119,6 +119,7 @@ l'image vient de `image.name` dans ce fichier :
 | Miracle WM | `fedora-miraclewm_edition.yaml` | `ps5-fedora-miraclewm_edition` |
 | Desktop | `fedora-desktop_edition.yaml` | `ps5-fedora-desktop_edition` |
 | Gaming | `fedora-gaming_edition.yaml` | `ps5-fedora-gaming_edition` |
+| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` |
 | Dev | `fedora-dev_edition.yaml` | `ps5-fedora-dev_edition` |
 | Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` |
 | Test | `fedora-test_build.yaml` | `ps5-fedora-test_build` |
