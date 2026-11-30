@@ -35,6 +35,11 @@ Le nombre de paquets est celui **listé dans le YAML** (ce que voit
 (COSMIC, Plasma, Sway, Niri, Miracle WM) sont installés par leur groupe comps dans
 `post-packages`, donc l'image finale contient bien plus que ces 137 paquets.
 
+Quatre éditions GNOME (Desktop, Dev, Gaming, Test) sont pour l'instant mises de côté dans
+[`distros_test/fedora/`](../distros_test/fedora/) pour éviter plusieurs builds GNOME en
+parallèle, la Workstation complète les remplaçant : elles ne sont donc plus découvertes ni
+construites par le workflow. Les remettre dans `distros/fedora/` suffit à les retrouver.
+
 ## Socle commun à toutes les builds Fedora
 
 Tout ce qui suit est présent dans **chaque** image Fedora, quelle que soit l'édition :

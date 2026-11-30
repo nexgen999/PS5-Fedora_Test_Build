@@ -133,11 +133,12 @@ one CI run are published together in a single release):
 | Sway | `fedora-sway_edition.yaml` | `ps5-fedora-sway_edition` | Sway (tiling, wlroots) + Waybar/foot/rofi, SDDM Wayland greeter |
 | Niri | `fedora-niri_edition.yaml` | `ps5-fedora-niri_edition` | Niri (scrollable tiling) + Waybar/foot/fuzzel, SDDM Wayland greeter |
 | Miracle WM | `fedora-miraclewm_edition.yaml` | `ps5-fedora-miraclewm_edition` | Miracle WM (tiling on Mir) + Waybar, SDDM Wayland greeter |
-| Desktop | `fedora-desktop_edition.yaml` | `ps5-fedora-desktop_edition` | GNOME desktop without the dev toolchain or gaming stack |
-| Gaming | `fedora-gaming_edition.yaml` | `ps5-fedora-gaming_edition` | GNOME + Steam, Gamescope, MangoHud, GameMode, 32-bit Mesa, Decky Loader |
-| Dev | `fedora-dev_edition.yaml` | `ps5-fedora-dev_edition` | GNOME + full toolchain (gcc, cmake, meson, gdb, rpm-build, Python, git) |
 | Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | CLI/SSH console with autologin + first-boot menu to install any Fedora desktop (Workstation, KDE, Cinnamon…) and switch to graphical.target |
-| Test | `fedora-test_build.yaml` | `ps5-fedora-test_build` | Everything: desktop, mobile, print/scan, codecs, dev tools and gaming stack |
+
+The GNOME Desktop, Gaming, Dev and Test editions are set aside in
+`distros_test/fedora/` for now, so the complete Workstation build is the only GNOME
+edition built; moving those YAML files back into `distros/fedora/` is all it takes to
+build them again.
 
 ```bash
 ./build_image.sh --distro fedora --variant fedora-minimal_setup

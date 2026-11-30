@@ -46,7 +46,7 @@ en découlent presque toujours.
 | L'écran s'éteint ou la PS5 se met en veille | réglages du bureau ou `systemd-logind` | lancer `sudo ps5-no-sleep` (masque `sleep`/`suspend`/`hibernate`, coupe l'extinction d'écran GNOME/Cinnamon/Budgie/KDE) ; il tourne aussi à chaque login |
 | `fatal: not a git repository` dans `publish` | job sans `checkout`, `gh` ne peut pas deviner le dépôt | les commandes `gh release create/upload` passent `--repo "$GITHUB_REPOSITORY"` |
 | Release refusée / tag déjà existant | deux runs dans la même seconde | le tag contient les secondes (`HHMMSS`) ; relancer |
-| Le run dure longtemps | 14 éditions à construire | le noyau est mis en cache ; les builds tournent en parallèle |
+| Le run dure longtemps | 10 éditions à construire | le noyau est mis en cache ; les builds tournent en parallèle |
 
 ## YAML et éditeur graphique
 

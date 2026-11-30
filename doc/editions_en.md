@@ -35,6 +35,11 @@ shows). The alternative desktops (COSMIC, Plasma, Sway, Niri, Miracle WM) are in
 from their comps group in `post-packages`, so the final image contains far more than
 those 137 packages.
 
+Four GNOME editions (Desktop, Dev, Gaming, Test) are currently set aside in
+[`distros_test/fedora/`](../distros_test/fedora/) to avoid several GNOME builds at once,
+the complete Workstation replacing them: the workflow no longer discovers or builds them.
+Moving them back into `distros/fedora/` is enough to get them again.
+
 ## Shared Fedora base
 
 Present in **every** Fedora image, whatever the edition:

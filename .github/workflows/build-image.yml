@@ -43,18 +43,6 @@ on:
         description: 'fedora-cosmic_edition — COSMIC (ps5-fedora-cosmic_edition)'
         type: boolean
         default: false
-      fedora-desktop_edition:
-        description: 'fedora-desktop_edition — GNOME allégé (ps5-fedora-desktop_edition)'
-        type: boolean
-        default: false
-      fedora-dev_edition:
-        description: 'fedora-dev_edition — GNOME développeur (ps5-fedora-dev_edition)'
-        type: boolean
-        default: false
-      fedora-gaming_edition:
-        description: 'fedora-gaming_edition — GNOME gaming (ps5-fedora-gaming_edition)'
-        type: boolean
-        default: false
       fedora-kde_edition:
         description: 'fedora-kde_edition — KDE Plasma (ps5-fedora-kde_edition)'
         type: boolean
@@ -73,10 +61,6 @@ on:
         default: false
       fedora-sway_edition:
         description: 'fedora-sway_edition — Sway (ps5-fedora-sway_edition)'
-        type: boolean
-        default: false
-      fedora-test_build:
-        description: 'fedora-test_build — copie de test (ps5-fedora-test_build)'
         type: boolean
         default: false
       fedora-workstation_gnome_edition:
