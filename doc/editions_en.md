@@ -106,10 +106,12 @@ MangoHud, GameMode, 32-bit Mesa, RPM Fusion codecs, Flathub, Balena Etcher, **PS
 Manager**, **PS5 Hardware Control** (PyQt6 UI) and fan/boost enabled at boot. Pick it for
 "the complete Workstation".
 
-Guaranteed fan ordering: `ps5-linux-tools` is built (`make`, then `install.sh`) in
-`post-packages`, so `/usr/local/sbin/ps5_control` exists before `post-files` enables
-`ps5-performance.service` (`--fan on` then `--boost on`); both steps fail loudly if the
-binary is missing.
+Guaranteed fan ordering: `ps5-linux-tools` is built (`make`) and its binary copied to
+`/usr/local/sbin/ps5_control` in `post-packages` (its `install.sh` is not used: it runs
+`systemctl daemon-reload`/`enable --now`, which cannot work in the build chroot). The
+binary therefore exists before `post-files` enables `ps5-performance.service` (`--fan on`
+then `--boost on`); both steps fail loudly if it is missing. PS5 Hardware Control, whose
+installer refuses to run as root, is installed in `post-files` as `ps5` with `--force`.
 
 ## Alternative Wayland family (137 listed packages)
 

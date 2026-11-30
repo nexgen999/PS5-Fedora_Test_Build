@@ -115,10 +115,13 @@ Flathub, Balena Etcher, **PS5 Fedora Manager**, **PS5 Hardware Control** (interf
 PyQt6) et fan/boost activés au boot. C'est l'édition à choisir pour « la Workstation
 complète ».
 
-Ordre garanti pour le fan : `ps5-linux-tools` est compilé (`make` puis `install.sh`) en
-`post-packages`, donc `/usr/local/sbin/ps5_control` existe avant que `post-files` n'active
+Ordre garanti pour le fan : `ps5-linux-tools` est compilé (`make`) puis son binaire est
+copié dans `/usr/local/sbin/ps5_control` en `post-packages` (son `install.sh` n'est pas
+utilisé : il lance `systemctl daemon-reload`/`enable --now`, impossible dans le chroot de
+construction). Le binaire existe donc avant que `post-files` n'active
 `ps5-performance.service` (`--fan on` puis `--boost on`) ; les deux étapes échouent
-explicitement si le binaire manque.
+explicitement s'il manque. PS5 Hardware Control, dont l'installateur refuse de tourner en
+root, est installé en `post-files` en tant que `ps5` avec `--force`.
 
 ## Famille Wayland alternative (137 paquets listés)
 

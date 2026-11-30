@@ -316,9 +316,13 @@ actions:
       # les applications Workstation et leurs dépendances.
       dnf install -y --allowerasing --skip-unavailable @workstation-product-environment
       # Filet de sécurité si le groupe comps n'est pas résolu (miroir sans
-      # comps) : la session GNOME et son gestionnaire restent installés.
-      dnf install -y --skip-unavailable gnome-shell gnome-session gdm nautilus \
-          gnome-terminal gnome-control-center gnome-software || true
+      # comps) : la session GNOME et son gestionnaire restent installés. Il ne
+      # tourne que si le groupe n'a pas fourni gnome-shell, pour ne pas
+      # réinstaller une trentaine de paquets déjà présents.
+      if [ ! -x /usr/bin/gnome-shell ]; then
+          dnf install -y --skip-unavailable gnome-shell gnome-session gdm nautilus \
+              gnome-terminal gnome-control-center gnome-software || true
+      fi
       [ -x /usr/bin/gnome-shell ] \
           || { echo "ERREUR: GNOME Shell absent, Fedora Workstation non installé"; exit 1; }
 
@@ -347,24 +351,16 @@ actions:
       git clone https://github.com/ps5-linux/ps5-linux-tools /tmp/ps5-linux-tools
       cd /tmp/ps5-linux-tools
       make
-      # Le build tourne déjà en root : install.sh est exécuté directement
-      # (le dépôt de ps5-linux-tools le fournit ; à défaut, binaire copié).
-      if [ -x ./install.sh ]; then ./install.sh; fi
-      # Filet de sécurité : le binaire doit être à l'emplacement du service.
-      if [ -x ./ps5_control ] && [ ! -x /usr/local/sbin/ps5_control ]; then
-          install -m 0755 ps5_control /usr/local/sbin/ps5_control
-      fi
+      # Le binaire est copié directement, comme dans image.yaml et les autres
+      # éditions : install.sh du dépôt lance « systemctl daemon-reload » puis
+      # « systemctl enable --now ps5fan/ps5boost », qui échouent dans le chroot
+      # de construction (aucun bus système) ; son unité n'est de toute façon pas
+      # utilisée, le fan/boost passant par ps5-performance.service.
+      install -m 0755 ps5_control /usr/local/sbin/ps5_control
       cd /
       rm -rf /tmp/ps5-linux-tools
       [ -x /usr/local/sbin/ps5_control ] \
           || { echo "ERREUR: ps5_control absent, service fan/boost impossible"; exit 1; }
-
-      # --- PS5 Hardware Control (interface GUI) ---
-      # PyQt6 est dans packages ; le script upstream installe l'application.
-      if ! curl -fsSL https://raw.githubusercontent.com/NotHavocc/ps5-hwcon-gui/main/install.sh | bash;
-      then
-          echo "AVERTISSEMENT: PS5 Hardware Control non installé (dépôt ou réseau indisponible)"
-      fi
 
       # --- SSH & Services de base ---
       sed -i 's/^#*PermitRootLogin.*/PermitRootLogin no/'                /etc/ssh/sshd_config
@@ -463,6 +459,16 @@ actions:
       chmod 0755 /home/ps5/.local/bin/open-term-here
 
       chown -R ps5:ps5 /home/ps5
+
+      # --- PS5 Hardware Control (interface GUI) ---
+      # L'installateur amont refuse de tourner en root et vérifie les
+      # interfaces PS5 du noyau, absentes pendant la construction : il est donc
+      # lancé en tant que ps5 (utilisateur créé juste avant) avec --force.
+      # PyQt6 est déjà dans packages, l'application utilise son propre venv.
+      if ! su - ps5 -c 'curl -fsSL https://raw.githubusercontent.com/NotHavocc/ps5-hwcon-gui/main/install.sh | bash -s -- --force';
+      then
+          echo "AVERTISSEMENT: PS5 Hardware Control non installé (réseau ou dépendance Qt indisponible)"
+      fi
 
       # --- Déverrouillage automatique du trousseau GNOME (fix cookies Opera/Chrome) ---
       mkdir -p /home/ps5/.local/share/keyrings
