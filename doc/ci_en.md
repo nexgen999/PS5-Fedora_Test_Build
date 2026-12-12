@@ -128,6 +128,26 @@ Volumes are 1.5 GiB to stay under GitHub's 2 GiB per-file limit.
 7z x ps5-fedora-kde_edition.img.7z.001
 ```
 
+## Custom kernels
+
+`kernel-custom.yml` publishes one kernel per distribution, with the Docker and network
+options from [`../kernel-custom/netfilter.config`](../kernel-custom/netfilter.config):
+
+| Release (pre-release, fixed tag) | Asset |
+|---|---|
+| `ps5-fedora-kernel-custom` | `ps5-fedora-kernel-custom.rpm` |
+| `ps5-ubuntu2604-kernel-custom` | `ps5-ubuntu2604-kernel-custom.deb` |
+| `ps5-proxmox-kernel-custom` | `ps5-proxmox-kernel-custom.deb` |
+
+- `trigger-builds.yml` calls this workflow on every image build; it also runs on its own
+  when `kernel-custom/**` or a packaging recipe changes.
+- `kernel-custom/plan.sh` compares the fingerprint of the inputs (config, PS5 patches
+  commit, recipes) with the one published in the release (`BUILD_INFO` asset). Nothing is
+  recompiled when everything is current; a manual run with `force` overrides it.
+- The fixed tags never move: a download link stays valid. They are pre-releases, so the
+  *Latest* badge stays on the image release.
+- Release pruning never touches them: its filter requires `-images-` plus a date.
+
 ## Permissions and secrets
 
 - `build`: `contents: read`; `release`: `contents: write` (needed to create tags and delete

@@ -133,6 +133,26 @@ Les volumes font 1,5 Gio pour rester sous la limite GitHub de 2 Gio par fichier.
 7z x ps5-fedora-kde_edition.img.7z.001
 ```
 
+## Noyaux custom
+
+`kernel-custom.yml` publie un noyau par distribution, avec les options Docker et réseau de
+[`../kernel-custom/netfilter.config`](../kernel-custom/netfilter.config) :
+
+| Release (pré-release, tag fixe) | Asset |
+|---|---|
+| `ps5-fedora-kernel-custom` | `ps5-fedora-kernel-custom.rpm` |
+| `ps5-ubuntu2604-kernel-custom` | `ps5-ubuntu2604-kernel-custom.deb` |
+| `ps5-proxmox-kernel-custom` | `ps5-proxmox-kernel-custom.deb` |
+
+- `trigger-builds.yml` appelle ce workflow à chaque build d'images ; il se déclenche aussi
+  seul quand `kernel-custom/**` ou une recette de packaging change.
+- `kernel-custom/plan.sh` compare l'empreinte des entrées (config, commit des patches PS5,
+  recettes) à celle publiée dans la release (asset `BUILD_INFO`). Rien n'est recompilé
+  quand tout est à jour ; un lancement manuel avec `force` passe outre.
+- Les tags fixes ne bougent jamais : un lien de téléchargement reste valable. Ce sont des
+  pré-releases, donc le badge *Latest* reste la release des images.
+- L'élagage des releases ne les touche pas : son filtre exige `-images-` suivi d'une date.
+
 ## Permissions et secrets
 
 - `build` : `contents: read` ; `release` : `contents: write` (nécessaire pour créer les

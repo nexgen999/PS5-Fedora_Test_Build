@@ -18,6 +18,17 @@ on:
     branches: [main]
 
 jobs:
+  # Les noyaux custom suivent les images. Le workflow ne recompile que si ses
+  # entrees ont change (kernel-custom/plan.sh les compare a l'empreinte publiee
+  # dans la release), donc l'appeler a chaque build ne coute rien quand tout est
+  # deja a jour. Il ne bloque pas les images : les deux tournent en parallele.
+  kernel-custom:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/kernel-custom.yml
+    with:
+      force: false
+
   image:
     if: github.event.label.name == 'run-ci' || github.event_name != 'pull_request_target'
     permissions:

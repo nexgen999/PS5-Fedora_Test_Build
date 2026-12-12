@@ -4,7 +4,7 @@ Guide de A à Z, testé sur une PS5 qui démarre avec le noyau **`7.3.3-custom`*
 installation de Docker, de Runtipi, du domaine local et du certificat, puis les
 commandes du quotidien et le dépannage.
 
-- Noyau requis : [`../kernel-custom/fedora-netfilter.config`](../kernel-custom/fedora-netfilter.config)
+- Noyau requis : [`../kernel-custom/netfilter.config`](../kernel-custom/netfilter.config)
 - Dépannage général de la PS5 : [`troubleshooting_fr.md`](troubleshooting_fr.md)
 - Catalogue des builds : [`editions_fr.md`](editions_fr.md)
 - Index de la documentation : [`README.md`](README.md)
@@ -27,6 +27,10 @@ Télécharge le paquet depuis la release dédiée :
 ```text
 https://github.com/nexgen999/PS5-Fedora_Test_Build/releases/download/ps5-fedora-kernel-custom/ps5-fedora-kernel-custom.rpm
 ```
+
+Le dépôt publie trois noyaux custom, un par distribution, avec les mêmes options :
+`ps5-fedora-kernel-custom.rpm`, `ps5-ubuntu2604-kernel-custom.deb` et
+`ps5-proxmox-kernel-custom.deb`. Prends celui de ton image.
 
 Puis, sur la PS5 :
 

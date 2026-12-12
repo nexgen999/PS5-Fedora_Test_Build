@@ -403,6 +403,7 @@ else
                 -v "$KERNEL_SRC":/src \
                 -v "$KERNEL_OUT":/out \
                 -v "$CCACHE_DIR":/ccache \
+                "${CUSTOM_PKG_ARGS[@]}" \
                 ps5-kernel-builder \
                 /package-deb.sh
     esac

@@ -1,50 +1,112 @@
 name: Custom kernel
 
 run-name: >-
-  Custom kernel Fedora (netfilter/Docker)
-  ${{ github.event_name == 'workflow_dispatch' && '· manuel' || '· push' }}
+  Custom kernel (netfilter/Docker)
+  ${{ (inputs.force && '· force') || '· si besoin' }}
 
-# Noyau Fedora compile avec kernel-custom/fedora-netfilter.config : options
-# iptables legacy, ipset, macvlan, VLAN, aides conntrack... Il est publie comme
-# un rpm pret a installer dans sa propre release (tag fixe).
+# Trois noyaux "custom", un par distribution : Fedora (.rpm), Ubuntu 26.04
+# (.deb) et Proxmox VE 8 (.deb). Memes sources, memes patches et memes options
+# en plus (kernel-custom/netfilter.config) : seule l'empaqueture change.
 #
-# Ce workflow ne touche ni aux images ni a la release ps5-fedora-latest.
+# Chaque paquet a sa release a tag fixe, donc un lien de telechargement qui ne
+# bouge jamais :
+#   ps5-fedora-kernel-custom        ps5-fedora-kernel-custom.rpm
+#   ps5-ubuntu2604-kernel-custom    ps5-ubuntu2604-kernel-custom.deb
+#   ps5-proxmox-kernel-custom       ps5-proxmox-kernel-custom.deb
+# Ce sont des pre-releases : elles ne prennent pas la place de `latest`, qui
+# reste la release des images.
+#
+# Rien n'est recompile sans raison : kernel-custom/plan.sh compare l'empreinte
+# des entrees (config, commit des patches PS5, recettes de packaging) avec celle
+# publiee dans la release (asset BUILD_INFO). Un build d'images peut donc
+# appeler ce workflow a chaque fois sans payer trois compilations pour rien.
+#
+# Le workflow ne touche ni aux images ni aux releases ps5-<distro>-latest.
 on:
   workflow_dispatch:
+    inputs:
+      force:
+        description: 'Recompiler meme si rien n a change'
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      force:
+        description: 'Rebuild even when the inputs did not change'
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
       - 'kernel-custom/**'
       - '.github/workflows/kernel-custom.yml'
-      # Le paquet custom a son propre spec : le modifier relance ce build.
-      - 'docker/kernel-builder-rpm/linux-ps5-custom.spec'
+      - 'docker/kernel-builder/Dockerfile'
+      - 'docker/kernel-builder/build.sh'
+      - 'docker/kernel-builder/package-deb.sh'
+      - 'docker/kernel-builder-rpm/**'
 
 permissions:
   contents: write
 
-env:
-  DISTRO: fedora
-  TAG: ps5-fedora-kernel-custom
-  ASSET: ps5-fedora-kernel-custom.rpm
-  TITLE: PS5 Fedora — noyau custom (Docker / VLAN / ipset)
-
 jobs:
-  kernel:
+  # Lit les releases existantes et sort la liste des noyaux a reconstruire.
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
     steps:
       - name: Checkout image builder
         uses: actions/checkout@v6
         with:
           path: image
 
-      # --kernel-only : compile + empaquette le noyau, sort un .rpm dans
-      # image/linux-bin/. CUSTOM_CONFIG ajoute les options et renomme le paquet
-      # en linux-ps5-custom, donc il s'installe a cote de linux-ps5.
+      - name: Decide what to rebuild
+        id: plan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE: ${{ (inputs.force && 'true') || 'false' }}
+        run: bash image/kernel-custom/plan.sh
+
+  kernel:
+    needs: plan
+    # `matrix` n'existe pas dans un `if` de job (evalue avant l'expansion) : on
+    # test la sortie du plan, et un matrix vide n'est jamais evalue.
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    env:
+      DISTRO_NAME: ${{ matrix.distro }}
+      DISTRO_LABEL: ${{ matrix.label }}
+      FORMAT: ${{ matrix.format }}
+      TAG: ${{ matrix.tag }}
+      ASSET: ${{ matrix.asset }}
+      KEY: ${{ matrix.key }}
+      PATCHES_REF: ${{ matrix.ref }}
+      PSHA: ${{ matrix.psha }}
+    steps:
+      - name: Checkout image builder
+        uses: actions/checkout@v6
+        with:
+          path: image
+
+      # --kernel-only : compile + empaquette le noyau, sort un .rpm (Fedora) ou
+      # un .deb (Ubuntu, Proxmox) dans image/linux-bin/. CUSTOM_CONFIG ajoute les
+      # options et renomme le paquet en linux-ps5-custom, donc il s'installe a
+      # cote de linux-ps5.
       - name: Build custom kernel package
         shell: bash
         env:
-          CUSTOM_CONFIG: ${{ github.workspace }}/image/kernel-custom/fedora-netfilter.config
+          CUSTOM_CONFIG: ${{ github.workspace }}/image/kernel-custom/netfilter.config
         run: |
           set -uo pipefail
           # git.kernel.org limite les clones simultanes : un clone qui echoue
@@ -54,7 +116,7 @@ jobs:
           # jeton, les annotations non).
           for attempt in 1 2 3; do
             echo "::group::Kernel build, attempt $attempt"
-            bash image/build_image.sh --distro fedora --variant image --kernel-only \
+            bash image/build_image.sh --distro "${DISTRO_NAME}" --variant image --kernel-only \
               2>&1 | tee "build-${attempt}.log"
             rc=${PIPESTATUS[0]}
             echo "::endgroup::"
@@ -136,35 +198,55 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          rpms=(image/linux-bin/*.rpm)
-          if [ ${#rpms[@]} -ne 1 ]; then
-            echo "::error::expected exactly one .rpm in image/linux-bin, found ${#rpms[@]}"
+          case "${FORMAT}" in
+            rpm) pkgs=(image/linux-bin/*.rpm) ;;
+            *)   pkgs=(image/linux-bin/*.deb) ;;
+          esac
+          if [ ${#pkgs[@]} -ne 1 ]; then
+            echo "::error::expected exactly one ${FORMAT} package in image/linux-bin, found ${#pkgs[@]}"
             ls -l image/linux-bin || true
             exit 1
           fi
           mkdir -p out
-          sudo cp "${rpms[0]}" "out/${ASSET}"
+          sudo cp "${pkgs[0]}" "out/${ASSET}"
           sudo chown "$(id -u):$(id -g)" "out/${ASSET}"
           chmod 0644 "out/${ASSET}"
           kver=$(cat image/linux-bin/VERSION)
-          psha=$(git -C image/work/ps5-linux-patches rev-parse --short HEAD 2>/dev/null || echo unknown)
-          echo "kver=$kver" >> "$GITHUB_OUTPUT"
-          echo "psha=$psha" >> "$GITHUB_OUTPUT"
-          echo "source=${rpms[0]##*/}" >> "$GITHUB_OUTPUT"
+          # Empreinte des entrees : plan.sh la relit au prochain run pour savoir
+          # s'il y a quelque chose a faire.
+          cat > out/BUILD_INFO <<INFO
+          key=${KEY}
+          distro=${DISTRO_NAME}
+          format=${FORMAT}
+          kernel=${kver}
+          patches_ref=${PATCHES_REF}
+          patches_sha=${PSHA}
+          INFO
+          echo "kver=${kver}" >> "$GITHUB_OUTPUT"
+          cat out/BUILD_INFO
           ls -lh out/
 
       - name: Write release notes
         shell: bash
         env:
           KVER: ${{ steps.pkg.outputs.kver }}
-          PSHA: ${{ steps.pkg.outputs.psha }}
         run: |
           set -euo pipefail
           url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ASSET}"
+          case "${FORMAT}" in
+            rpm)
+              install_cmd="sudo dnf install ./${ASSET}"
+              uninstall_cmd="sudo dnf remove linux-ps5-custom"
+              ;;
+            *)
+              install_cmd="sudo apt install ./${ASSET}"
+              uninstall_cmd="sudo apt remove linux-ps5-custom"
+              ;;
+          esac
           cat > body.md <<EOF
-          ### Noyau Fedora avec les options Docker / réseau
+          ### Noyau ${DISTRO_LABEL} avec les options Docker / réseau
 
-          Même noyau que les images PS5 (\`${PSHA}\`), compilé avec des options en plus.
+          Même noyau que les images PS5 (\`${PSHA:0:7}\`), compilé avec des options en plus.
           Version : \`${KVER}\`. Il s'installe **à côté** du noyau normal.
 
           \`\`\`
@@ -174,7 +256,7 @@ jobs:
           #### Installation
 
           \`\`\`bash
-          sudo dnf install ./${ASSET}
+          ${install_cmd}
           sudo reboot
           uname -r          # doit afficher ${KVER}
           \`\`\`
@@ -202,6 +284,10 @@ jobs:
           Désinstaller le paquet ne suffit pas : le noyau de démarrage est un
           fichier copié sur la partition EFI. Faites la copie ci-dessus d'abord.
 
+          \`\`\`bash
+          ${uninstall_cmd}
+          \`\`\`
+
           #### Options ajoutées
 
           iptables legacy complet (\`NETFILTER_XTABLES_LEGACY\`, tables filter,
@@ -209,7 +295,7 @@ jobs:
           VLAN 802.1Q, aides conntrack FTP/TFTP/SIP/PPTP, règles iptables en plus
           (string, quota, statistic, recent, connbytes...), tc/netem, et
           \`/proc/config.gz\`. La liste exacte est dans
-          \`kernel-custom/fedora-netfilter.config\`.
+          \`kernel-custom/netfilter.config\`.
 
           > Noyau de test. Les images publiées gardent le noyau d'origine.
           EOF
@@ -222,12 +308,13 @@ jobs:
         run: |
           set -euo pipefail
           repo="$GITHUB_REPOSITORY"
+          title="PS5 ${DISTRO_LABEL} — noyau custom (Docker / VLAN / ipset)"
           if gh release view "$TAG" --repo "$repo" >/dev/null 2>&1; then
-            gh release edit "$TAG" --repo "$repo" --title "$TITLE" --notes-file body.md
+            gh release edit "$TAG" --repo "$repo" --title "$title" --notes-file body.md
           else
             # --prerelease : « latest » reste la release des images.
-            gh release create "$TAG" --repo "$repo" --title "$TITLE" \
+            gh release create "$TAG" --repo "$repo" --title "$title" \
               --notes-file body.md --target "$GITHUB_SHA" --prerelease
           fi
-          gh release upload "$TAG" "out/${ASSET}" --repo "$repo" --clobber
+          gh release upload "$TAG" "out/${ASSET}" out/BUILD_INFO --repo "$repo" --clobber
           echo "Publié : https://github.com/${repo}/releases/download/${TAG}/${ASSET}"
