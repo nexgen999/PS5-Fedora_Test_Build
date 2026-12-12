@@ -47,19 +47,46 @@ jobs:
           set -uo pipefail
           # git.kernel.org limite les clones simultanes : un clone qui echoue
           # (exit 128) est retente. build_image.sh repart proprement.
+          # La sortie est aussi gardee dans build-<n>.log : le job la publie en
+          # annotation si la compilation echoue (les logs Actions demandent un
+          # jeton, les annotations non).
           for attempt in 1 2 3; do
             echo "::group::Kernel build, attempt $attempt"
-            if bash image/build_image.sh --distro fedora --variant image --kernel-only; then
-              echo "::endgroup::"
+            bash image/build_image.sh --distro fedora --variant image --kernel-only \
+              2>&1 | tee "build-${attempt}.log"
+            rc=${PIPESTATUS[0]}
+            echo "::endgroup::"
+            if [ "$rc" -eq 0 ]; then
               exit 0
             fi
-            echo "::endgroup::"
-            echo "::warning::attempt $attempt failed"
+            echo "::warning::attempt $attempt failed (exit $rc)"
             if [ "$attempt" = 3 ]; then
               echo "::error::custom kernel build failed 3 times"
               exit 1
             fi
             sleep 120
+          done
+
+      # Le journal complet n'est pas lisible sans jeton : on renvoie la fin de
+      # chaque tentative en annotation, visible par l'API et la page du run.
+      - name: Show build log tail
+        if: failure()
+        shell: bash
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          logs=(build-*.log)
+          if [ ${#logs[@]} -eq 0 ]; then
+            echo "::error::no build log captured"
+            exit 0
+          fi
+          for f in "${logs[@]}"; do
+            msg=$(tail -n 80 "$f" | awk '{gsub(/%/,"%25"); gsub(/\r/,"%0D"); printf "%s%%0A", $0}' | cut -c1-8000)
+            echo "::error title=$f::${msg:-empty}"
+            echo "### $f (last 80 lines)" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 80 "$f" >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
           done
 
       # Le build verifie deja le .config ; ici on verifie les fichiers .ko qui
