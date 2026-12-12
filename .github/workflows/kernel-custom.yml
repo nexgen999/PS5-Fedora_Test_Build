@@ -40,9 +40,27 @@ jobs:
       # image/linux-bin/. CUSTOM_CONFIG ajoute les options et renomme le paquet
       # en linux-ps5-custom, donc il s'installe a cote de linux-ps5.
       - name: Build custom kernel package
+        shell: bash
         env:
           CUSTOM_CONFIG: ${{ github.workspace }}/image/kernel-custom/fedora-netfilter.config
-        run: bash image/build_image.sh --distro fedora --variant image --kernel-only
+        run: |
+          set -uo pipefail
+          # git.kernel.org limite les clones simultanes : un clone qui echoue
+          # (exit 128) est retente. build_image.sh repart proprement.
+          for attempt in 1 2 3; do
+            echo "::group::Kernel build, attempt $attempt"
+            if bash image/build_image.sh --distro fedora --variant image --kernel-only; then
+              echo "::endgroup::"
+              exit 0
+            fi
+            echo "::endgroup::"
+            echo "::warning::attempt $attempt failed"
+            if [ "$attempt" = 3 ]; then
+              echo "::error::custom kernel build failed 3 times"
+              exit 1
+            fi
+            sleep 120
+          done
 
       # Le build verifie deja le .config ; ici on verifie les fichiers .ko qui
       # serviront vraiment a Docker et au reseau.
