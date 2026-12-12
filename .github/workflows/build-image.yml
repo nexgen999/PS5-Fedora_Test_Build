@@ -308,7 +308,10 @@ jobs:
       - name: Upload kernel package
         uses: actions/upload-artifact@v6
         with:
-          name: kernel-pkg
+          # La distro fait partie du nom : plusieurs distros tournent dans le
+          # même run (matrix du workflow appelant) et ne doivent pas se voler
+          # leurs artefacts.
+          name: kernel-pkg-${{ inputs.distro || 'fedora' }}
           path: kernel-pkg/
           retention-days: 7
           if-no-files-found: error
@@ -351,7 +354,7 @@ jobs:
       - name: Fetch kernel package
         uses: actions/download-artifact@v6
         with:
-          name: kernel-pkg
+          name: kernel-pkg-${{ inputs.distro || 'fedora' }}
           path: image/linux-bin
 
       # One runner keeps the chroot, the raw disk image and the 7z volumes at
@@ -423,7 +426,7 @@ jobs:
         if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v6
         with:
-          name: meta-${{ matrix.edition }}
+          name: meta-${{ inputs.distro || 'fedora' }}-${{ matrix.edition }}
           path: meta/
           retention-days: 1
 
@@ -431,7 +434,7 @@ jobs:
         if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v6
         with:
-          name: ps5-${{ matrix.edition }}-img
+          name: ps5-${{ inputs.distro || 'fedora' }}-${{ matrix.edition }}-img
           path: image/output/*.img.7z.*
           retention-days: 7
           if-no-files-found: error
@@ -504,7 +507,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v6
         with:
-          pattern: meta-*
+          pattern: meta-${{ inputs.distro || 'fedora' }}-*
           path: meta
 
       - name: Compute release tag
@@ -540,16 +543,28 @@ jobs:
             proxmox)    label="Proxmox VE 8" ;;
             *)          label="${DISTRO^}" ;;
           esac
-          mapfile -t editions < <(jq -r '.[]' <<<"$EDITIONS")
+          echo '--- artefacts téléchargés ---'
+          ls -1 meta 2>/dev/null || echo '(meta/ absent)'
+          mapfile -t editions < <(jq -r '.[]?' <<<"${EDITIONS:-[]}" 2>/dev/null || true)
           published=()
           failed=()
           for edition in "${editions[@]}"; do
-            if [ -f "meta/meta-${edition}/img_name" ]; then
+            if [ -f "meta/meta-${DISTRO}-${edition}/img_name" ]; then
               published+=("$edition")
             else
               failed+=("$edition")
             fi
           done
+          # Repli : si la liste d'éditions n'arrive pas, on se fie aux dossiers
+          # meta-* réellement téléchargés, pour ne pas perdre la release.
+          if [ ${#published[@]} -eq 0 ]; then
+            shopt -s nullglob
+            for d in meta/meta-${DISTRO}-*; do
+              [ -f "$d/img_name" ] || continue
+              published+=("${d##*/meta-${DISTRO}-}")
+            done
+            shopt -u nullglob
+          fi
 
           {
             printf '# PS5 %s — toutes les images (%s UTC)\n\n' "$label" "$STAMP"
@@ -562,15 +577,15 @@ jobs:
             if [ ${#published[@]} -gt 0 ]; then
               printf '| Édition | Image | Volumes |\n|---|---|---|\n'
               for edition in "${published[@]}"; do
-                img=$(cat "meta/meta-${edition}/img_name")
-                count=$(grep -c . "meta/meta-${edition}/${img}.sha256" || true)
+                img=$(cat "meta/meta-${DISTRO}-${edition}/img_name")
+                count=$(grep -c . "meta/meta-${DISTRO}-${edition}/${img}.sha256" || true)
                 printf '| `%s` | `%s` | %s |\n' "$edition" "$img" "${count:-0}"
               done
               printf '\nLes volumes arrivent au fil des uploads : la release se remplit pendant que les jobs tournent.\n\n'
             fi
 
             for edition in "${published[@]}"; do
-              m="meta/meta-${edition}"
+              m="meta/meta-${DISTRO}-${edition}"
               img=$(cat "$m/img_name")
               printf '\n---\n\n## `%s`\n\n' "$img"
               if [ -s "$m/description" ]; then
@@ -653,7 +668,7 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@v6
         with:
-          name: ps5-${{ matrix.edition }}-img
+          name: ps5-${{ inputs.distro || 'fedora' }}-${{ matrix.edition }}-img
           path: output
 
       - name: Add volumes to the release
