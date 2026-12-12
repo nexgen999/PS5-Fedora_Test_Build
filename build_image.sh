@@ -202,6 +202,20 @@ else
     [ -d "$CHROOT_DIR/bin" ] && SKIP_CHROOT=true
 fi
 
+# --- Custom kernel options (optional) ---------------------------------------
+# CUSTOM_CONFIG points to a file of extra CONFIG_* lines (kernel-custom/*.config).
+# When set, the kernel is built with those options, the package is named
+# linux-ps5-custom, and the compile cache is not reused.
+CUSTOM_ARGS=()
+CUSTOM_PKG_ARGS=()
+if [ -n "${CUSTOM_CONFIG:-}" ]; then
+    [ -f "$CUSTOM_CONFIG" ] || { echo "CUSTOM_CONFIG not found: $CUSTOM_CONFIG"; exit 1; }
+    CUSTOM_CONFIG="$(cd "$(dirname "$CUSTOM_CONFIG")" && pwd)/$(basename "$CUSTOM_CONFIG")"
+    CUSTOM_ARGS=(-v "$CUSTOM_CONFIG":/extra-config:ro)
+    CUSTOM_PKG_ARGS=(-e CUSTOM=1)
+    SKIP_KERNEL=false
+fi
+
 # --- Build plan summary ---
 echo ""
 echo "PS5 Linux Image Builder"
@@ -218,6 +232,9 @@ else
         echo "  YAML:         ${IMAGE_YAML#"$SCRIPT_DIR"/}"
     fi
     echo "  Image size:   ${IMG_SIZE}MB"
+fi
+if [ -n "${CUSTOM_CONFIG:-}" ]; then
+    echo "  Custom config: ${CUSTOM_CONFIG#"$SCRIPT_DIR"/}"
 fi
 if [ -f "$PATCHES_DIR/.config" ]; then
     LINUX_BRANCH="v$(sed -nE 's/^# Linux\/[^ ]+ ([0-9]+\.[0-9]+(\.[0-9]+)?) .*/\1/p' "$PATCHES_DIR/.config" | head -1)"
@@ -375,6 +392,7 @@ else
             -v "$KERNEL_OUT":/out \
             -v "$CCACHE_DIR":/ccache \
             -v "$PATCHES_DIR":/ps5-linux-patches \
+            "${CUSTOM_ARGS[@]}" \
             ps5-kernel-builder
 
     ls "$KERNEL_OUT/staging/lib/modules/" | head -1 > "$KERNEL_OUT/VERSION"
@@ -406,6 +424,7 @@ else
         run_stage "Package kernel (.rpm)" \
             docker run --rm --name "$DOCKER_NAME" \
                 -v "$KERNEL_OUT":/out \
+                "${CUSTOM_PKG_ARGS[@]}" \
                 ps5-kernel-packager-rpm
     esac
 fi

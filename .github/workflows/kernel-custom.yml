@@ -1,0 +1,180 @@
+name: Custom kernel
+
+run-name: >-
+  Custom kernel Fedora (netfilter/Docker)
+  ${{ github.event_name == 'workflow_dispatch' && '· manuel' || '· push' }}
+
+# Noyau Fedora compile avec kernel-custom/fedora-netfilter.config : options
+# iptables legacy, ipset, macvlan, VLAN, aides conntrack... Il est publie comme
+# un rpm pret a installer dans sa propre release (tag fixe).
+#
+# Ce workflow ne touche ni aux images ni a la release ps5-fedora-latest.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'kernel-custom/**'
+      - '.github/workflows/kernel-custom.yml'
+
+permissions:
+  contents: write
+
+env:
+  DISTRO: fedora
+  TAG: ps5-fedora-kernel-custom
+  ASSET: ps5-fedora-kernel-custom.rpm
+  TITLE: PS5 Fedora — noyau custom (Docker / VLAN / ipset)
+
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout image builder
+        uses: actions/checkout@v6
+        with:
+          path: image
+
+      # --kernel-only : compile + empaquette le noyau, sort un .rpm dans
+      # image/linux-bin/. CUSTOM_CONFIG ajoute les options et renomme le paquet
+      # en linux-ps5-custom, donc il s'installe a cote de linux-ps5.
+      - name: Build custom kernel package
+        env:
+          CUSTOM_CONFIG: ${{ github.workspace }}/image/kernel-custom/fedora-netfilter.config
+        run: bash image/build_image.sh --distro fedora --variant image --kernel-only
+
+      # Le build verifie deja le .config ; ici on verifie les fichiers .ko qui
+      # serviront vraiment a Docker et au reseau.
+      - name: Check the built modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          kver=$(cat image/linux-bin/VERSION)
+          echo "Kernel built: $kver"
+          case "$kver" in
+            *-custom) ;;
+            *) echo "::error::unexpected kernel version: $kver (want a -custom suffix)"; exit 1 ;;
+          esac
+          base="image/linux-bin/staging/lib/modules/$kver/kernel"
+          want=(
+            net/netfilter/nf_tables.ko
+            net/netfilter/nft_compat.ko
+            net/netfilter/xt_set.ko
+            net/ipv4/netfilter/ip_tables.ko
+            net/ipv4/netfilter/iptable_nat.ko
+            net/ipv4/netfilter/iptable_filter.ko
+            drivers/net/macvlan.ko
+            net/8021q/8021q.ko
+          )
+          missing=0
+          for f in "${want[@]}"; do
+            if sudo test -f "$base/$f.zst" || sudo test -f "$base/$f"; then
+              echo "  ok  $f"
+            else
+              echo "::error::module not built: $f"
+              missing=$((missing + 1))
+            fi
+          done
+          [ "$missing" -eq 0 ]
+
+      - name: Collect the package
+        id: pkg
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          rpms=(image/linux-bin/*.rpm)
+          if [ ${#rpms[@]} -ne 1 ]; then
+            echo "::error::expected exactly one .rpm in image/linux-bin, found ${#rpms[@]}"
+            ls -l image/linux-bin || true
+            exit 1
+          fi
+          mkdir -p out
+          sudo cp "${rpms[0]}" "out/${ASSET}"
+          sudo chown "$(id -u):$(id -g)" "out/${ASSET}"
+          chmod 0644 "out/${ASSET}"
+          kver=$(cat image/linux-bin/VERSION)
+          psha=$(git -C image/work/ps5-linux-patches rev-parse --short HEAD 2>/dev/null || echo unknown)
+          echo "kver=$kver" >> "$GITHUB_OUTPUT"
+          echo "psha=$psha" >> "$GITHUB_OUTPUT"
+          echo "source=${rpms[0]##*/}" >> "$GITHUB_OUTPUT"
+          ls -lh out/
+
+      - name: Write release notes
+        shell: bash
+        env:
+          KVER: ${{ steps.pkg.outputs.kver }}
+          PSHA: ${{ steps.pkg.outputs.psha }}
+        run: |
+          set -euo pipefail
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${ASSET}"
+          cat > body.md <<EOF
+          ### Noyau Fedora avec les options Docker / réseau
+
+          Même noyau que les images PS5 (\`${PSHA}\`), compilé avec des options en plus.
+          Version : \`${KVER}\`. Il s'installe **à côté** du noyau normal.
+
+          \`\`\`
+          ${url}
+          \`\`\`
+
+          #### Installation
+
+          \`\`\`bash
+          sudo dnf install ./${ASSET}
+          sudo reboot
+          uname -r          # doit afficher ${KVER}
+          \`\`\`
+
+          #### Vérification
+
+          \`\`\`bash
+          sudo modprobe ip_tables iptable_nat iptable_filter nf_tables nft_compat
+          lsmod | grep -E 'ip_tables|iptable|nf_tables|nft_compat'
+          sudo iptables -t nat -L -n
+          sudo systemctl restart docker && sudo docker info
+          \`\`\`
+
+          #### Retour au noyau normal
+
+          Le paquet \`linux-ps5\` reste installé. L'installation de celui-ci a
+          sauvegardé l'ancien noyau de démarrage une seule fois :
+
+          \`\`\`bash
+          sudo cp /boot/efi/bzImage.base    /boot/efi/bzImage
+          sudo cp /boot/efi/initrd.img.base /boot/efi/initrd.img
+          sudo reboot
+          \`\`\`
+
+          Désinstaller le paquet ne suffit pas : le noyau de démarrage est un
+          fichier copié sur la partition EFI. Faites la copie ci-dessus d'abord.
+
+          #### Options ajoutées
+
+          iptables legacy (\`NETFILTER_XTABLES_LEGACY\`), ipset, macvlan/macvtap,
+          VLAN 802.1Q, aides conntrack FTP/TFTP/SIP/PPTP, règles iptables en plus
+          (string, quota, statistic, recent, connbytes...), tc/netem, et
+          \`/proc/config.gz\`. La liste exacte est dans
+          \`kernel-custom/fedora-netfilter.config\`.
+
+          > Noyau de test. Les images publiées gardent le noyau d'origine.
+          EOF
+          cat body.md
+
+      - name: Publish the release asset
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          if gh release view "$TAG" --repo "$repo" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$repo" --title "$TITLE" --notes-file body.md
+          else
+            # --prerelease : « latest » reste la release des images.
+            gh release create "$TAG" --repo "$repo" --title "$TITLE" \
+              --notes-file body.md --target "$GITHUB_SHA" --prerelease
+          fi
+          gh release upload "$TAG" "out/${ASSET}" --repo "$repo" --clobber
+          echo "Publié : https://github.com/${repo}/releases/download/${TAG}/${ASSET}"

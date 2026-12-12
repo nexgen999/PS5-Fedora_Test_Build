@@ -6,6 +6,30 @@ set -e
 # Clean host-built tool artifacts that may reference wrong include paths
 make -C tools/objtool clean 2>/dev/null || true
 
+# Optional extra options (custom kernel build). /extra-config lists one
+# CONFIG_X=y|m|n or CONFIG_X="string" per line; the base kernel build never
+# mounts it, so its config is unchanged.
+if [ -s /extra-config ]; then
+    echo "=== Applying extra kernel config ==="
+    while IFS= read -r line; do
+        case "$line" in ''|'#'*) continue ;; esac
+        opt=${line%%=*}
+        val=${line#*=}
+        case "$opt" in CONFIG_*) name=${opt#CONFIG_} ;; *) echo "  ignored: $line"; continue ;; esac
+        case "$val" in
+            y) scripts/config --enable  "$name" ;;
+            m) scripts/config --module  "$name" ;;
+            n) scripts/config --disable "$name" ;;
+            *)
+                val=${val%\"}
+                val=${val#\"}
+                scripts/config --set-str "$name" "$val"
+                ;;
+        esac
+        echo "  $opt=$val"
+    done < /extra-config
+fi
+
 make olddefconfig
 make -j"$(nproc)" bzImage modules
 
@@ -17,6 +41,49 @@ mkdir -p /out/staging/boot
 cp arch/x86/boot/bzImage /out/staging/boot/
 cp System.map             /out/staging/
 cp .config                /out/staging/
+
+# A custom build must really contain the options it was asked for. A required
+# option that Kconfig dropped fails the build; options after the "optional"
+# marker only print a warning.
+if [ -s /extra-config ]; then
+    echo "=== Verifying extra kernel config ==="
+    optional=0
+    missing=0
+    warned=0
+    while IFS= read -r line; do
+        case "$line" in
+            ''|'#'*)
+                case "$line" in
+                    *[Oo]ptionnel*|*optional*) optional=1 ;;
+                    *[Oo]bligatoire*|*required*) optional=0 ;;
+                esac
+                continue
+                ;;
+        esac
+        opt=${line%%=*}
+        want=${line#*=}
+        want=${want%\"}
+        want=${want#\"}
+        got=$(sed -n "s/^${opt}=//p" .config | head -1)
+        got=${got%\"}
+        got=${got#\"}
+        [ -n "$got" ] || got="not set"
+        [ "$got" = "$want" ] && continue
+        if [ "$optional" = 1 ]; then
+            echo "  optional, not built: $opt (wanted $want, got $got)"
+            warned=$((warned + 1))
+        else
+            echo "  MISSING: $opt (wanted $want, got $got)"
+            missing=$((missing + 1))
+        fi
+    done < /extra-config
+    [ "$warned" -eq 0 ] || echo "=== $warned optional option(s) not built ==="
+    if [ "$missing" -ne 0 ]; then
+        echo "ERROR: the built kernel dropped $missing required option(s)"
+        exit 1
+    fi
+    echo "=== Extra kernel config verified ==="
+fi
 
 make modules_install INSTALL_MOD_PATH=/out/staging INSTALL_MOD_STRIP=1
 

@@ -10,6 +10,9 @@ on:
       - 'tools/**'
       - '**.md'
       - '.gitignore'
+      # Le noyau custom a son propre workflow : il ne change pas les images.
+      - 'kernel-custom/**'
+      - '.github/workflows/kernel-custom.yml'
   pull_request_target:
     types: [labeled]
     branches: [main]
