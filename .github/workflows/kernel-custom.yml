@@ -16,6 +16,8 @@ on:
     paths:
       - 'kernel-custom/**'
       - '.github/workflows/kernel-custom.yml'
+      # Le paquet custom a son propre spec : le modifier relance ce build.
+      - 'docker/kernel-builder-rpm/linux-ps5-custom.spec'
 
 permissions:
   contents: write

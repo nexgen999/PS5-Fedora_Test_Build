@@ -30,8 +30,15 @@ Linux kernel %{kver} with PlayStation 5 support patches
 Docker, VLAN, ipset and firewall tools. The normal linux-ps5 package stays
 installed and untouched.
 
+# Only the kernel itself. The staging tree also holds /etc/modprobe.d,
+# /etc/modules-load.d, systemd units and /usr/local/sbin helpers; those belong
+# to linux-ps5 and two rpms cannot own the same file.
 %install
-cp -a %{stagedir}/. %{buildroot}/
+mkdir -p %{buildroot}/boot %{buildroot}/usr/lib/modules
+cp %{stagedir}/boot/vmlinuz-%{kver}    %{buildroot}/boot/
+cp %{stagedir}/boot/System.map-%{kver} %{buildroot}/boot/
+cp %{stagedir}/boot/config-%{kver}     %{buildroot}/boot/
+cp -a %{stagedir}/usr/lib/modules/%{kver} %{buildroot}/usr/lib/modules/
 
 %files
 /boot/vmlinuz-%{kver}
