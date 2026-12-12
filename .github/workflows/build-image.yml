@@ -88,8 +88,7 @@ on:
 
 env:
   DISTRO: ${{ inputs.distro || 'fedora' }}
-  # Nombre de releases datées conservées (une release par run, pas par édition).
-  KEEP_RELEASES: '5'
+  # Les releases datées d'avant les tags fixes sont supprimées par release-prune.
 
 jobs:
   # List every edition YAML (distros/<distro>/*.yaml) so that adding a new
@@ -414,6 +413,10 @@ jobs:
           mkdir -p meta
           img=$(bash image/build_image.sh --distro "${DISTRO}" --variant "${{ matrix.edition }}" --print-name)
           sha256sum image/output/*.img.7z.* | sed 's|image/output/||' > "meta/${img}.sha256"
+          # Taille de chaque volume : sert au tableau de la release.
+          for f in image/output/*.img.7z.*; do
+            printf '%s %s\n' "$(stat -c%s "$f")" "$(basename "$f")"
+          done > meta/sizes
           echo "$img" > meta/img_name
           echo "${{ matrix.edition }}" > meta/edition
           echo "${{ needs.kernel.outputs.kver }}" > meta/kver
@@ -483,10 +486,13 @@ jobs:
           done <<< "$diag"
           exit 1
   # ---------------------------------------------------------------------------
-  # UNE release par run, pas une par édition : toutes les éditions construites
-  # deviennent les assets de la même release datée
-  # (tag ps5-<distro>-images-<horodatage>), pour que la page Releases reste
-  # lisible. Ce job crée la release (notes seules) ; le job `release` ci-dessous
+  # ---------------------------------------------------------------------------
+  # UNE release par distro, avec un tag fixe : `ps5-<distro>-latest`.
+  # La page Releases ne montre donc qu'une entrée par distro, et les liens de
+  # téléchargement ne changent jamais d'un build à l'autre. Chaque build
+  # remplace le texte et les volumes ; les volumes qui ne font plus partie de
+  # la build sont supprimés.
+  # Ce job prépare la release (texte + nettoyage) ; le job `release` ci-dessous
   # y ajoute ensuite les volumes de chaque édition en parallèle.
   # ---------------------------------------------------------------------------
   publish:
@@ -500,7 +506,7 @@ jobs:
       contents: write
     timeout-minutes: 20
     outputs:
-      created: ${{ steps.create.outputs.created }}
+      created: ${{ steps.publish.outputs.created }}
       tag: ${{ steps.info.outputs.tag }}
     steps:
       - name: Download build metadata
@@ -516,33 +522,63 @@ jobs:
         run: |
           set -euo pipefail
           stamp=$(date -u +%Y.%m.%d-%H%M%S)
+          human=$(date -u '+%d/%m/%Y à %H:%M UTC')
           case "${DISTRO}" in
-            fedora)     label="Fedora" ;;
-            ubuntu2604) label="Ubuntu 26.04" ;;
-            proxmox)    label="Proxmox VE 8" ;;
-            *)          label="${DISTRO^}" ;;
+            fedora)     label="Fedora" ;      icon="🎩" ;;
+            ubuntu2604) label="Ubuntu 26.04" ; icon="🟠" ;;
+            proxmox)    label="Proxmox VE 8" ; icon="🟪" ;;
+            *)          label="${DISTRO^}" ;   icon="🐧" ;;
           esac
-          echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
-          echo "tag=ps5-${DISTRO}-images-${stamp}" >> "$GITHUB_OUTPUT"
-          echo "title=PS5 ${label} — toutes les images (${stamp} UTC)" >> "$GITHUB_OUTPUT"
-          echo "Release tag: ps5-${DISTRO}-images-${stamp}"
+          {
+            echo "stamp=$stamp"
+            echo "human=$human"
+            echo "label=$label"
+            echo "icon=$icon"
+            echo "tag=ps5-${DISTRO}-latest"
+            echo "title=${icon} PS5 ${label} - dernière image (${human})"
+          } >> "$GITHUB_OUTPUT"
+          echo "Release tag: ps5-${DISTRO}-latest"
 
       - name: Assemble release notes
         id: notes
         shell: bash
         env:
           EDITIONS: ${{ needs.editions.outputs.list }}
-          STAMP: ${{ steps.info.outputs.stamp }}
+          LABEL: ${{ steps.info.outputs.label }}
+          ICON: ${{ steps.info.outputs.icon }}
+          HUMAN: ${{ steps.info.outputs.human }}
+          TAG: ${{ steps.info.outputs.tag }}
           KVER: ${{ needs.kernel.outputs.kver }}
           PSHA: ${{ needs.kernel.outputs.psha }}
         run: |
           set -euo pipefail
-          case "${DISTRO}" in
-            fedora)     label="Fedora" ;;
-            ubuntu2604) label="Ubuntu 26.04" ;;
-            proxmox)    label="Proxmox VE 8" ;;
-            *)          label="${DISTRO^}" ;;
-          esac
+
+          # Icône du bureau, lue dans le nom de l'édition.
+          desktop() {
+            if [ "${DISTRO}" = proxmox ]; then echo "🖥️ Console Proxmox"; return; fi
+            case "$1" in
+              image)                              echo "🖥️ Bureau complet" ;;
+              *gnome*)                            echo "🖥️ GNOME" ;;
+              *kde*)                              echo "🎛️ KDE Plasma" ;;
+              *cinnamon*)                         echo "🍃 Cinnamon" ;;
+              *budgie*)                           echo "🐦 Budgie" ;;
+              *cosmic*)                           echo "🌌 COSMIC" ;;
+              *sway*)                             echo "🪟 Sway" ;;
+              *niri*)                             echo "🧊 Niri" ;;
+              *miracle*)                          echo "🪄 MiracleWM" ;;
+              *minimal*)                          echo "⚫ Minimal" ;;
+              *)                                  echo "🐧 Standard" ;;
+            esac
+          }
+          # "20261212-035043" -> "12/12/2026 03h50"
+          datefmt() {
+            sed -E 's/^([0-9]{4})([0-9]{2})([0-9]{2})-([0-9]{2})([0-9]{2}).*/\3\/\2\/\1 \4h\5/' "$1" 2>/dev/null || true
+          }
+          # Somme des volumes d'une image, en Go.
+          imgsize() {
+            awk -v want="$2" 'index($2, want) == 1 { s += $1 } END { if (s > 0) printf "%.1f Go", s / 1000000000; else printf "?" }' "$1" 2>/dev/null || echo "?"
+          }
+
           # On ne suppose pas la profondeur d'extraction des artefacts : chaque
           # img_name trouvé sous meta/ donne une édition publiée, et le fichier
           # `edition` écrit par le build donne son nom.
@@ -561,54 +597,70 @@ jobs:
             [ -n "${pdir[$edition]:-}" ] || failed+=("$edition")
           done
 
-          {
-            printf '# PS5 %s — toutes les images (%s UTC)\n\n' "$label" "$STAMP"
-            printf 'Une seule release par build : les images de toutes les éditions publiées par ce run sont ici.\n\n'
-            if [ -n "${KVER:-}" ] && [ "$KVER" != unknown ]; then
-              printf 'Noyau : `%s` · patches [`%s`](https://github.com/ps5-linux/ps5-linux-patches/commit/%s)\n\n' "$KVER" "$PSHA" "$PSHA"
-            fi
-            printf 'Éditions publiées : **%d/%d**.\n\n' "${#published[@]}" "${#editions[@]}"
+          # Volumes attendus par cette build : sert à supprimer les anciens.
+          : > expected.txt
+          for edition in "${published[@]}"; do
+            m="${pdir[$edition]}"
+            img=$(cat "$m/img_name")
+            [ -f "$m/${img}.sha256" ] && awk '{ print $2 }' "$m/${img}.sha256" >> expected.txt
+          done
 
-            if [ ${#published[@]} -gt 0 ]; then
-              printf '| Édition | Image | Volumes |\n|---|---|---|\n'
-              for edition in "${published[@]}"; do
-                img=$(cat "${pdir[$edition]}/img_name")
-                count=$(grep -c . "${pdir[$edition]}/${img}.sha256" || true)
-                printf '| `%s` | `%s` | %s |\n' "$edition" "$img" "${count:-0}"
-              done
-              printf '\nLes volumes arrivent au fil des uploads : la release se remplit pendant que les jobs tournent.\n\n'
+          {
+            printf '%s **PS5 %s — dernière image**\n\n' "$ICON" "$LABEL"
+            printf 'Build du **%s**' "$HUMAN"
+            if [ -n "${KVER:-}" ] && [ "$KVER" != unknown ]; then
+              printf ' · noyau `%s`' "$KVER"
             fi
+            printf '\n\n'
+            printf 'Cette page est mise à jour à chaque build : elle ne garde que la dernière\n'
+            printf 'image de la distribution, et les liens ci-dessous ne changent jamais.\n\n'
+            printf '```\nhttps://github.com/%s/releases/download/%s/<fichier>\n```\n\n' \
+              "$GITHUB_REPOSITORY" "$TAG"
+
+            printf '| Image | Bureau | Build | Taille | Volumes |\n'
+            printf '|---|---|---|---|---|\n'
+            for edition in "${published[@]}"; do
+              m="${pdir[$edition]}"
+              img=$(cat "$m/img_name")
+              count=$(grep -c . "$m/${img}.sha256" 2>/dev/null || true)
+              printf '| `%s` | %s | %s | %s | %s |\n' \
+                "$img" "$(desktop "$edition")" "$(datefmt "$m/ts")" \
+                "$(imgsize "$m/sizes" "$img")" "${count:-0}"
+            done
+            printf '\n'
 
             for edition in "${published[@]}"; do
               m="${pdir[$edition]}"
               img=$(cat "$m/img_name")
-              printf '\n---\n\n## `%s`\n\n' "$img"
+              printf '\n---\n\n### %s `%s`\n\n' "$(desktop "$edition")" "$img"
               if [ -s "$m/description" ]; then
                 printf '%s\n\n' "$(cat "$m/description")"
               fi
-              printf -- '- Édition : `%s` (`distros/%s/%s.yaml`)\n' "$edition" "$DISTRO" "$edition"
+              printf '| | |\n|---|---|\n'
+              printf '| Édition | `%s` (`distros/%s/%s.yaml`) |\n' "$edition" "$DISTRO" "$edition"
+              printf '| Build | %s |\n' "$(datefmt "$m/ts")"
+              printf '| Taille | %s |\n' "$(imgsize "$m/sizes" "$img")"
               if [ -s "$m/kver" ]; then
-                printf -- '- Noyau : `%s`\n' "$(cat "$m/kver")"
+                printf '| Noyau | `%s` |\n' "$(cat "$m/kver")"
               fi
               if [ -s "$m/psha" ]; then
-                printf -- '- Patches : `%s`\n' "$(cat "$m/psha")"
+                printf '| Patches | [`%s`](https://github.com/ps5-linux/ps5-linux-patches/commit/%s) |\n' \
+                  "$(cat "$m/psha")" "$(cat "$m/psha")"
               fi
-              if [ -s "$m/ts" ]; then
-                printf -- '- Compilé : `%s` (UTC)\n' "$(cat "$m/ts")"
-              fi
-              printf -- '- Archives (tous les volumes, puis extraire le `.001`) :\n'
+              printf '\n**Téléchargement** (tous les volumes, puis extraire le `.001`)\n\n'
               while IFS= read -r line; do
-                if [ -n "$line" ]; then
-                  printf '  - `%s`\n' "$(awk '{print $2}' <<<"$line")"
-                fi
+                [ -n "$line" ] || continue
+                part=$(awk '{ print $2 }' <<<"$line")
+                printf -- '- [`%s`](https://github.com/%s/releases/download/%s/%s)\n' \
+                  "$part" "$GITHUB_REPOSITORY" "$TAG" "$part"
               done < "$m/${img}.sha256"
-              printf '\nSHA256 :\n\n```\n'
+              printf '\n**SHA256**\n\n```\n'
               cat "$m/${img}.sha256"
               printf '```\n'
             done
 
             if [ ${#failed[@]} -gt 0 ]; then
-              printf '\n---\n\n## Éditions non publiées (%d)\n\n' "${#failed[@]}"
+              printf '\n---\n\n### Éditions non publiées (%d)\n\n' "${#failed[@]}"
               for edition in "${failed[@]}"; do
                 printf -- '- `%s` : build en échec, voir le [run](%s/%s/actions/runs/%s).\n' \
                   "$edition" "${GITHUB_SERVER_URL:-https://github.com}" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
@@ -621,14 +673,14 @@ jobs:
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
             echo "ok=false" >> "$GITHUB_OUTPUT"
-            echo "::error::Aucune édition n'a produit d'archive : aucune release n'est créée."
+            echo "::error::Aucune édition n'a produit d'archive : aucune release n'est mise à jour."
             # Sans accès au journal, cette annotation dit ce qui a été reçu.
             echo "::error title=meta ${DISTRO}::$(find meta -maxdepth 3 2>&1 | head -n 40 | tr '\n' ' ' | sed 's/::/:/g' | cut -c1-900)"
             exit 1
           fi
 
-      - name: Create the release (assets are uploaded by the release matrix)
-        id: create
+      - name: Publish the release
+        id: publish
         if: steps.notes.outputs.ok == 'true'
         shell: bash
         env:
@@ -637,18 +689,28 @@ jobs:
           TITLE: ${{ steps.info.outputs.title }}
         run: |
           set -euo pipefail
-          # La release existe avant les uploads : chaque job de la matrice ajoute
-          # ensuite ses propres volumes, sans se disputer la création du tag.
-          # `--repo` est obligatoire : sans checkout il n'y a pas de dépôt git,
-          # et `gh` échouerait sur "fatal: not a git repository".
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
-            --title "$TITLE" --notes-file body.md \
-            --target "$GITHUB_SHA" --latest
+          repo="$GITHUB_REPOSITORY"
+          if gh release view "$TAG" --repo "$repo" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$repo" --title "$TITLE" \
+              --notes-file body.md --latest
+            have=$(gh release view "$TAG" --repo "$repo" --json assets -q '.assets[].name' || true)
+            while IFS= read -r asset; do
+              [ -n "$asset" ] || continue
+              if ! grep -qxF "$asset" expected.txt; then
+                echo "Suppression de l'ancien volume : $asset"
+                gh release delete-asset "$TAG" "$asset" --repo "$repo" --yes
+              fi
+            done <<< "$have"
+          else
+            # `--repo` : ce job n'a pas de checkout, donc pas de dépôt git à deviner.
+            gh release create "$TAG" --repo "$repo" --title "$TITLE" \
+              --notes-file body.md --target "$GITHUB_SHA" --latest
+          fi
           echo "created=true" >> "$GITHUB_OUTPUT"
 
   # Un job par édition, uniquement pour télécharger ses volumes et les ajouter à
-  # la release commune. `gh release upload` ne touche ni au titre ni au corps,
-  # donc les uploads parallèles ne se marchent pas dessus.
+  # la release commune. `gh release upload --clobber` remplace les volumes du
+  # même nom, donc les uploads parallèles ne se marchent pas dessus.
   release:
     needs: [editions, publish]
     runs-on: ubuntu-latest
@@ -684,7 +746,8 @@ jobs:
           # `--repo` : ce job n'a pas de checkout, donc pas de dépôt git à deviner.
           gh release upload "$TAG" "${parts[@]}" --repo "$GITHUB_REPOSITORY" --clobber
 
-  # Élagage : on ne garde que KEEP_RELEASES releases datées (une par run).
+  # Nettoyage : les anciennes releases datées (ps5-<distro>-images-*) ne servent
+  # plus à rien, les liens fixes pointent vers ps5-<distro>-latest.
   release-prune:
     needs: [publish, release]
     runs-on: ubuntu-latest
@@ -693,31 +756,25 @@ jobs:
       contents: write
     timeout-minutes: 15
     steps:
-      - name: Prune old dated releases
+      - name: Delete old dated releases
         uses: actions/github-script@v8
         env:
           DISTRO_NAME: ${{ env.DISTRO }}
-          KEEP: ${{ env.KEEP_RELEASES }}
         with:
           script: |
-            const keep = Number(process.env.KEEP || 5);
             const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            // Une release par run : ps5-<distro>-images-YYYY.MM.DD-HHMMSS
+            // Releases datées d'avant le passage aux tags fixes.
             const re = new RegExp(
               `^ps5-${escape(process.env.DISTRO_NAME)}-images-\\d{4}\\.\\d{2}\\.\\d{2}-\\d{6}$`
             );
-
             const releases = await github.paginate(github.rest.repos.listReleases, {
               ...context.repo,
               per_page: 100,
             });
-            const mine = releases
-              .filter((rel) => re.test(rel.tag_name))
-              .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-
-            core.info(`${mine.length} dated release(s), keeping the newest ${keep}`);
-            for (const rel of mine.slice(keep)) {
-              core.info(`deleting old release ${rel.tag_name} (${rel.created_at})`);
+            const old = releases.filter((rel) => re.test(rel.tag_name));
+            core.info(`${old.length} ancienne(s) release(s) datée(s) à supprimer`);
+            for (const rel of old) {
+              core.info(`suppression de ${rel.tag_name}`);
               await github.rest.repos.deleteRelease({ ...context.repo, release_id: rel.id });
               try {
                 await github.rest.git.deleteRef({ ...context.repo, ref: `tags/${rel.tag_name}` });
