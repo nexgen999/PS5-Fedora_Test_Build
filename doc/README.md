@@ -11,6 +11,7 @@ Index des documents du dépôt. Chaque sujet existe en français et en anglais.
 | Cocher/décocher des paquets et des scripts dans un YAML | [`editor_fr.md`](editor_fr.md) · [`editor_en.md`](editor_en.md) |
 | Savoir ce qui tourne dans GitHub Actions, les caches et les releases | [`ci_fr.md`](ci_fr.md) · [`ci_en.md`](ci_en.md) |
 | Réparer un build rouge, une session qui ne démarre pas, un artefact | [`troubleshooting_fr.md`](troubleshooting_fr.md) · [`troubleshooting_en.md`](troubleshooting_en.md) |
+| Installer Docker, Runtipi et le certificat HTTPS sur la PS5 | [`docker_runtipi-setup_full.md`](docker_runtipi-setup_full.md) · [`docker_runtipi-setup_full_en.md`](docker_runtipi-setup_full_en.md) |
 
 ## Ordre de lecture conseillé
 
@@ -30,6 +31,7 @@ Index des documents du dépôt. Chaque sujet existe en français et en anglais.
 | [`editor_fr.md`](editor_fr.md) / [`editor_en.md`](editor_en.md) | éditeur Tkinter : paquets, blocs, ajouts, comparatif |
 | [`ci_fr.md`](ci_fr.md) / [`ci_en.md`](ci_en.md) | workflow GitHub Actions, parallélisme, cache, artefacts, releases |
 | [`troubleshooting_fr.md`](troubleshooting_fr.md) / [`troubleshooting_en.md`](troubleshooting_en.md) | catalogue de symptômes et solutions |
+| [`docker_runtipi-setup_full.md`](docker_runtipi-setup_full.md) / [`docker_runtipi-setup_full_en.md`](docker_runtipi-setup_full_en.md) | Docker + Runtipi sur la PS5 : noyau custom, installation, domaine local, certificat, commandes, retour arrière |
 
 ## Fichiers générés
 

@@ -11,6 +11,7 @@ Everything is available in French and English (`doc/README.md` is the index):
 - [`doc/editor_fr.md`](doc/editor_fr.md) / [`doc/editor_en.md`](doc/editor_en.md) — the graphical YAML editor: checkboxes, the additions tab, the build comparison
 - [`doc/ci_fr.md`](doc/ci_fr.md) / [`doc/ci_en.md`](doc/ci_en.md) — GitHub Actions: triggers, parallel matrix, kernel cache, artifacts, dated releases and pruning
 - [`doc/troubleshooting_fr.md`](doc/troubleshooting_fr.md) / [`doc/troubleshooting_en.md`](doc/troubleshooting_en.md) — symptom/ cause/ fix catalogue for builds, CI, YAML and the running PS5
+- [`doc/docker_runtipi-setup_full.md`](doc/docker_runtipi-setup_full.md) / [`doc/docker_runtipi-setup_full_en.md`](doc/docker_runtipi-setup_full_en.md) — Docker + Runtipi on the PS5: custom kernel, install, local domain, HTTPS certificate, daily commands, rollback
 - [`doc/README.md`](doc/README.md) — documentation index and reading order
 
 ## Prerequisites
