@@ -543,28 +543,23 @@ jobs:
             proxmox)    label="Proxmox VE 8" ;;
             *)          label="${DISTRO^}" ;;
           esac
-          echo '--- artefacts téléchargés ---'
-          ls -1 meta 2>/dev/null || echo '(meta/ absent)'
+          # On ne suppose pas la profondeur d'extraction des artefacts : chaque
+          # img_name trouvé sous meta/ donne une édition publiée, et le fichier
+          # `edition` écrit par le build donne son nom.
           mapfile -t editions < <(jq -r '.[]?' <<<"${EDITIONS:-[]}" 2>/dev/null || true)
           published=()
           failed=()
+          declare -A pdir=()
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            d=$(dirname "$f")
+            e=$(cat "$d/edition" 2>/dev/null || basename "$d" | sed "s/^meta-${DISTRO}-//")
+            pdir["$e"]="$d"
+            published+=("$e")
+          done < <(find meta -type f -name img_name 2>/dev/null | sort)
           for edition in "${editions[@]}"; do
-            if [ -f "meta/meta-${DISTRO}-${edition}/img_name" ]; then
-              published+=("$edition")
-            else
-              failed+=("$edition")
-            fi
+            [ -n "${pdir[$edition]:-}" ] || failed+=("$edition")
           done
-          # Repli : si la liste d'éditions n'arrive pas, on se fie aux dossiers
-          # meta-* réellement téléchargés, pour ne pas perdre la release.
-          if [ ${#published[@]} -eq 0 ]; then
-            shopt -s nullglob
-            for d in meta/meta-${DISTRO}-*; do
-              [ -f "$d/img_name" ] || continue
-              published+=("${d##*/meta-${DISTRO}-}")
-            done
-            shopt -u nullglob
-          fi
 
           {
             printf '# PS5 %s — toutes les images (%s UTC)\n\n' "$label" "$STAMP"
@@ -577,15 +572,15 @@ jobs:
             if [ ${#published[@]} -gt 0 ]; then
               printf '| Édition | Image | Volumes |\n|---|---|---|\n'
               for edition in "${published[@]}"; do
-                img=$(cat "meta/meta-${DISTRO}-${edition}/img_name")
-                count=$(grep -c . "meta/meta-${DISTRO}-${edition}/${img}.sha256" || true)
+                img=$(cat "${pdir[$edition]}/img_name")
+                count=$(grep -c . "${pdir[$edition]}/${img}.sha256" || true)
                 printf '| `%s` | `%s` | %s |\n' "$edition" "$img" "${count:-0}"
               done
               printf '\nLes volumes arrivent au fil des uploads : la release se remplit pendant que les jobs tournent.\n\n'
             fi
 
             for edition in "${published[@]}"; do
-              m="meta/meta-${DISTRO}-${edition}"
+              m="${pdir[$edition]}"
               img=$(cat "$m/img_name")
               printf '\n---\n\n## `%s`\n\n' "$img"
               if [ -s "$m/description" ]; then
@@ -627,6 +622,8 @@ jobs:
           else
             echo "ok=false" >> "$GITHUB_OUTPUT"
             echo "::error::Aucune édition n'a produit d'archive : aucune release n'est créée."
+            # Sans accès au journal, cette annotation dit ce qui a été reçu.
+            echo "::error title=meta ${DISTRO}::$(find meta -maxdepth 3 2>&1 | head -n 40 | tr '\n' ' ' | sed 's/::/:/g' | cut -c1-900)"
             exit 1
           fi
 
