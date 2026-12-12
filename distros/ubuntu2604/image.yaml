@@ -1,0 +1,389 @@
+image:
+  name: ps5-ubuntu2604
+  distribution: ubuntu
+  release: resolute
+  description: Ubuntu 26.04 LTS (GNOME) pour PS5 - fan/boost ON, PS5 Hardware Control, Flathub, Etcher, Extension Manager, français prêt et autres langues possibles, aucune mise en veille
+  architecture: x86_64
+
+source:
+  downloader: debootstrap
+  url: http://archive.ubuntu.com/ubuntu
+  variant: minbase
+  keyserver: keyserver.ubuntu.com
+  keys:
+  - 0x790BC7277767219C42C86F933B4FE6ACC0B21F32
+  - 0xf6ecb3762474eda9d21b7022871920d1991bc93c
+
+packages:
+  manager: apt
+  update: true
+  cleanup: true
+
+  repositories:
+  - name: sources.list
+    url: |-
+      deb http://archive.ubuntu.com/ubuntu {{ image.release }} main restricted universe multiverse
+      deb http://archive.ubuntu.com/ubuntu {{ image.release }}-updates main restricted universe multiverse
+      deb http://security.ubuntu.com/ubuntu {{ image.release }}-security main restricted universe multiverse
+    architectures:
+    - amd64
+
+  sets:
+  - packages:
+    # Bureau GNOME complet + GDM
+    - ubuntu-desktop
+    - gnome-software
+    - gnome-shell-extensions
+    - gnome-browser-connector
+    - gnome-tweaks
+
+    # Base réseau, matériel et outils
+    - network-manager
+    - bluetooth
+    - bluez
+    - bluez-tools
+    - linux-firmware
+    - wireless-regdb
+    - initramfs-tools
+    - kmod
+    - dialog
+    - sudo
+    - nano
+    - curl
+    - wget
+    - ca-certificates
+    - cloud-guest-utils
+    - kexec-tools
+    - parted
+    - e2fsprogs
+    - pciutils
+    - usbutils
+    - rfkill
+    - ethtool
+    - fonts-ubuntu
+    - fonts-liberation
+    - fonts-dejavu
+    - fontconfig
+    - systemd-zram-generator
+
+    # Langues : français prêt, autres langues installables ensuite
+    - locales
+    - language-pack-fr
+    - language-pack-fr-base
+    - language-pack-gnome-fr
+    - language-pack-gnome-fr-base
+
+    # Compilation du noyau hors arbre et des outils PS5
+    - build-essential
+    - git
+    - flex
+    - gawk
+    - bison
+    - dwarves
+    - libelf-dev
+    - libssl-dev
+    - libncurses-dev
+    - zlib1g-dev
+
+    # PS5 Hardware Control (interface PyQt6) et applications
+    - python3
+    - python3-venv
+    - python3-pip
+    - libxcb-cursor0
+    - flatpak
+    - xdg-desktop-portal-gnome
+    action: install
+
+files:
+- path: /etc/hostname
+  generator: hostname
+
+- path: /etc/hosts
+  generator: hosts
+
+- path: /etc/machine-id
+  generator: dump
+
+- path: /etc/NetworkManager/conf.d/dns.conf
+  generator: copy
+  source: /tmp/build-staging/nm-dns.conf
+
+- path: /etc/kernel/postinst.d/zz-update-boot
+  generator: copy
+  source: /tmp/build-staging/zz-update-boot
+  mode: "0755"
+
+- path: /etc/fstab
+  generator: copy
+  source: /tmp/build-staging/fstab
+
+- path: /usr/local/sbin/grow-rootfs
+  generator: copy
+  source: /tmp/build-staging/grow-rootfs
+  mode: "0755"
+
+- path: /etc/systemd/system/grow-rootfs.service
+  generator: copy
+  source: /tmp/build-staging/grow-rootfs.service
+
+- path: /opt/debs/
+  generator: copy
+  source: /tmp/build-staging/debs
+
+actions:
+- trigger: post-unpack
+  action: |-
+    #!/bin/bash
+    set -eux
+    # Clear stale apt lists to avoid InRelease split errors after debootstrap
+    rm -f /var/lib/apt/lists/*InRelease /var/lib/apt/lists/*Release /var/lib/apt/lists/*Packages* || true
+    # Retry up to 10 times on transient 429/network errors
+    echo 'Acquire::Retries "10";' > /etc/apt/apt.conf.d/80retry
+    apt-get update
+
+- trigger: post-update
+  action: |-
+    #!/bin/bash
+    set -eux
+    passwd -l root
+
+- trigger: post-packages
+  action: |-
+    #!/bin/bash
+    set -eux
+    export DEBIAN_FRONTEND=noninteractive
+
+    # --- Rafraîchissement des fontes ---
+    fc-cache -f -v 2>/dev/null || true
+
+    # --- Langues ---
+    # Sous rpm, %_install_langs filtre les fichiers de langue : c'est ce qui
+    # bloquait Fedora. dpkg ne filtre rien, donc les packs de langue s'installent
+    # en entier. Ce qui manque sur une base debootstrap, ce sont les locales
+    # glibc compilées : sans elles GNOME ne propose pas la langue.
+    for loc in fr_FR.UTF-8 en_US.UTF-8; do
+        grep -qxF "$loc UTF-8" /etc/locale.gen 2>/dev/null || echo "$loc UTF-8" >> /etc/locale.gen
+    done
+    locale-gen
+    update-locale LANG=fr_FR.UTF-8 LANGUAGE=fr_FR:fr || true
+    # /etc/locale.conf pour systemd, /etc/default/locale déjà écrit par update-locale.
+    printf 'LANG=fr_FR.UTF-8\nLANGUAGE=fr_FR:fr\n' > /etc/locale.conf
+
+    # Ajoute et compile des locales pour d'autres langues :
+    #   sudo apt install language-pack-de language-pack-gnome-de
+    #   sudo ps5-locale de_DE.UTF-8
+    cat > /usr/local/sbin/ps5-locale <<'SCRIPT'
+    #!/bin/bash
+    # ps5-locale de_DE.UTF-8 [es_ES.UTF-8 ...] — ajoute et compile des locales.
+    set -eu
+    [ $# -gt 0 ] || { echo "Usage: ps5-locale <locale> [locale ...]" >&2; exit 1; }
+    for loc in "$@"; do
+        grep -qxF "$loc UTF-8" /etc/locale.gen 2>/dev/null || echo "$loc UTF-8" >> /etc/locale.gen
+    done
+    locale-gen
+    echo "Locales disponibles :"
+    locale -a | grep -vE '^(C|POSIX)$' | sort
+    SCRIPT
+    chmod 0755 /usr/local/sbin/ps5-locale
+
+    # --- Flathub + Extension Manager ---
+    flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
+    flatpak install -y --system flathub com.mattjakeman.ExtensionManager || true
+
+    # --- Balena Etcher (paquet .deb officiel ; il n'est pas sur Flathub) ---
+    ETCHER_URL=$(curl -fsSL https://api.github.com/repos/balena-io/etcher/releases/latest \
+        | grep -oE 'https[^"]*(amd64|x86_64)\.deb' | head -n 1 || true)
+    if [ -n "${ETCHER_URL:-}" ] && curl -fsSL -o /tmp/etcher.deb "$ETCHER_URL"; then
+        apt-get install -y /tmp/etcher.deb || echo "AVERTISSEMENT: Balena Etcher non installé"
+        rm -f /tmp/etcher.deb
+    else
+        echo "AVERTISSEMENT: paquet .deb de Balena Etcher introuvable"
+    fi
+
+    # --- Compilation et installation manuelle de ps5-linux-tools ---
+    # Le binaire est copié dans /usr/local/sbin : install.sh lance systemctl,
+    # ce qui ne marche pas dans le chroot de construction.
+    git clone https://github.com/ps5-linux/ps5-linux-tools /tmp/ps5-linux-tools
+    make -C /tmp/ps5-linux-tools
+    install -m 0755 /tmp/ps5-linux-tools/ps5_control /usr/local/sbin/ps5_control
+    rm -rf /tmp/ps5-linux-tools
+    [ -x /usr/local/sbin/ps5_control ] || { echo "ERREUR: ps5_control absent"; exit 1; }
+
+    # --- SSH ---
+    sed -i 's/^#*PermitRootLogin.*/PermitRootLogin no/'                /etc/ssh/sshd_config
+    sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+    systemctl enable ssh
+
+    # --- zram swap: half of RAM, zstd compressed ---
+    printf '[zram0]\nzram-size = ram / 2\ncompression-algorithm = zstd\n' > /etc/systemd/zram-generator.conf
+
+    # --- Services de base et session graphique ---
+    enable_unit() {
+        unit="${1%.service}.service"
+        if [ -e "/usr/lib/systemd/system/$unit" ] || [ -e "/lib/systemd/system/$unit" ] || [ -e "/etc/systemd/system/$unit" ]; then
+            systemctl enable "$unit"
+        else
+            echo "Unité $unit absente de cette édition : activation ignorée"
+        fi
+    }
+    enable_unit bluetooth.service
+    enable_unit cups.service
+    enable_unit gdm.service
+    enable_unit gdm3.service
+    systemctl set-default graphical.target
+
+- trigger: post-files
+  action: |-
+    #!/bin/bash
+    set -eux
+
+    # --- grow-rootfs ---
+    systemctl enable grow-rootfs.service
+    systemctl enable systemd-resolved
+
+    # --- Utilisateur par défaut (ps5/ps5, sudo sans mot de passe) ---
+    if ! id ps5 >/dev/null 2>&1; then
+        useradd -m -G sudo,video,input,render,audio,netdev -s /bin/bash ps5
+        echo "ps5:ps5" | chpasswd
+    fi
+    echo "ps5 ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/ps5
+    chmod 0440 /etc/sudoers.d/ps5
+
+    # --- Autologin GDM (Ubuntu utilise /etc/gdm3) ---
+    mkdir -p /etc/gdm3
+    cat > /etc/gdm3/custom.conf <<'EOF'
+    [daemon]
+    AutomaticLoginEnable=true
+    AutomaticLogin=ps5
+    EOF
+
+    mkdir -p /home/ps5/.config
+    echo 'yes' > /home/ps5/.config/gnome-initial-setup-done
+    # Session française pour l'utilisateur autologué : GNOME lit Language= dans
+    # AccountsService, même si LANG vient d'ailleurs.
+    install -d /var/lib/AccountsService/users
+    printf '[User]\nLanguage=fr_FR.UTF-8\nXSession=gnome\nSystemAccount=false\n' \
+        > /var/lib/AccountsService/users/ps5
+    chown -R ps5:ps5 /home/ps5
+
+    # --- PS5 Hardware Control (interface GUI) ---
+    # L'installateur refuse de tourner en root et vérifie les interfaces PS5 du
+    # noyau, absentes pendant la construction : il est lancé en tant que ps5
+    # avec --force. Il installe PyQt6 dans son propre venv.
+    if ! su - ps5 -c 'curl -fsSL https://raw.githubusercontent.com/NotHavocc/ps5-hwcon-gui/main/install.sh | bash -s -- --force';
+    then
+        echo "AVERTISSEMENT: PS5 Hardware Control non installé (réseau ou dépendance Qt indisponible)"
+    fi
+
+    # --- Mise en veille désactivée (système + écran) ---
+    systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target || true
+    systemctl stop sleep.target suspend.target hibernate.target hybrid-sleep.target || true
+    install -d /etc/systemd/logind.conf.d /etc/xdg/autostart
+    cat > /etc/systemd/logind.conf.d/ps5-no-sleep.conf <<'EOF'
+    [Login]
+    HandleSuspendKey=ignore
+    HandleHibernateKey=ignore
+    HandleLidSwitch=ignore
+    HandleLidSwitchExternalPower=ignore
+    HandleLidSwitchDocked=ignore
+    IdleAction=ignore
+    IdleActionSec=0
+    EOF
+    cat > /usr/local/sbin/ps5-no-sleep <<'SCRIPT'
+    #!/bin/bash
+    # ps5-no-sleep — supprime la mise en veille du système et de l'écran.
+    #   sudo ps5-no-sleep       : système (systemd + logind) et écran
+    #   ps5-no-sleep --session  : écran seulement (lancé au login)
+    set -u
+
+    if [ "${1:-}" != "--session" ]; then
+        if [ "$(id -u)" -ne 0 ]; then
+            echo "ps5-no-sleep : utilisez « sudo ps5-no-sleep » pour couper la veille système." >&2
+            exit 1
+        fi
+        systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target 2>/dev/null || true
+        systemctl stop sleep.target suspend.target hibernate.target hybrid-sleep.target 2>/dev/null || true
+        install -d /etc/systemd/logind.conf.d
+        printf '%s\n' \
+            '[Login]' \
+            'HandleSuspendKey=ignore' \
+            'HandleHibernateKey=ignore' \
+            'HandleLidSwitch=ignore' \
+            'HandleLidSwitchExternalPower=ignore' \
+            'HandleLidSwitchDocked=ignore' \
+            'IdleAction=ignore' \
+            'IdleActionSec=0' \
+            > /etc/systemd/logind.conf.d/ps5-no-sleep.conf
+        systemctl kill -s HUP systemd-logind 2>/dev/null || true
+        echo "Veille système désactivée : sleep/suspend/hibernate masqués, logind ignore l'inactivité."
+        if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
+            su - "$SUDO_USER" -c '/usr/local/bin/ps5-no-sleep --session' 2>/dev/null || true
+        fi
+    fi
+
+    # --- Écran : X11 / XWayland ---
+    if [ -n "${DISPLAY:-}" ] && command -v xset >/dev/null 2>&1; then
+        xset s off 2>/dev/null || true
+        xset -dpms 2>/dev/null || true
+        xset s noblank 2>/dev/null || true
+    fi
+
+    # --- GNOME : gsettings ---
+    if command -v gsettings >/dev/null 2>&1; then
+        gs() { gsettings set "$1" "$2" "$3" >/dev/null 2>&1 || true; }
+        gs org.gnome.desktop.session idle-delay 0
+        gs org.gnome.desktop.screensaver lock-enabled false
+        gs org.gnome.desktop.screensaver idle-activation-enabled false
+        gs org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type nothing
+        gs org.gnome.settings-daemon.plugins.power sleep-inactive-battery-type nothing
+    fi
+
+    exit 0
+    SCRIPT
+    chmod 0755 /usr/local/sbin/ps5-no-sleep
+    ln -sf /usr/local/sbin/ps5-no-sleep /usr/local/bin/ps5-no-sleep 2>/dev/null || true
+    cat > /etc/xdg/autostart/ps5-no-sleep.desktop <<'EOF'
+    [Desktop Entry]
+    Type=Application
+    Name=PS5 : pas de mise en veille
+    Comment=Désactive la mise en veille de l'écran et du système
+    Exec=/usr/local/bin/ps5-no-sleep --session
+    Terminal=false
+    NoDisplay=true
+    X-GNOME-Autostart-enabled=true
+    EOF
+
+    # --- Service systemd automatique pour Fan ON et Boost ON ---
+    cat > /etc/systemd/system/ps5-performance.service <<'EOF'
+    [Unit]
+    Description=PS5 Fan Control and Boost Mode
+    After=multi-user.target
+
+    [Service]
+    Type=oneshot
+    ExecStart=/usr/local/sbin/ps5_control --fan on
+    ExecStartPost=/usr/local/sbin/ps5_control --boost on
+    RemainAfterExit=yes
+
+    [Install]
+    WantedBy=multi-user.target
+    EOF
+    # ps5_control est compilé en post-packages : le service ne peut pas pointer
+    # vers un binaire absent.
+    [ -x /usr/local/sbin/ps5_control ] \
+        || { echo "ERREUR: ps5_control absent pour ps5-performance.service"; exit 1; }
+    systemctl enable ps5-performance.service
+
+    # --- Noyau PS5 patché ---
+    mkdir -p /boot/efi
+    # Disable kdump postinst hook — it fails in chroot (can't resolve root device)
+    rm -f /etc/kernel/postinst.d/kdump-tools
+    dpkg -i /opt/debs/*.deb
+    rm -rf /opt/debs
+    KVER=$(ls -1t /lib/modules | head -1)
+    apt-mark hold linux-ps5 || true
+    update-initramfs -c -k "$KVER"
+    /etc/kernel/postinst.d/zz-update-boot "$KVER"
+
+mappings:
+  architecture_map: debian

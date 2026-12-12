@@ -11,7 +11,7 @@ on:
         description: 'Distribution'
         default: 'fedora'
         type: choice
-        options: [fedora]
+        options: [fedora, ubuntu2604, proxmox]
       all_editions:
         description: 'Tout construire — décocher pour choisir avec les cases ci-dessous'
         type: boolean
@@ -179,9 +179,10 @@ jobs:
             printf -- '- `%s`\n' "${selected[@]}"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # The kernel is identical for every edition: compile it once, then feed the
-  # package to each image build (build_image.sh skips the kernel stage when
-  # linux-bin/*.rpm is already there).
+  # The kernel is identical for every edition: compile it once per run, then
+  # feed the package to each image build (build_image.sh skips the kernel stage
+  # when the package is already there). Fedora publishes .rpm, Ubuntu, Proxmox
+  # and Debian publish .deb.
   kernel:
     needs: editions
     runs-on: ubuntu-latest
@@ -194,6 +195,18 @@ jobs:
         uses: actions/checkout@v6
         with:
           path: image
+
+      # rpm for Fedora, deb for the Debian-family images.
+      - name: Detect kernel package format
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${DISTRO}" in
+            ubuntu*|proxmox|debian*) kformat=deb ;;
+            *)                       kformat=rpm ;;
+          esac
+          echo "KFORMAT=$kformat" >> "$GITHUB_ENV"
+          echo "Kernel package format: $kformat"
 
       # The kernel only depends on the PS5 patch tag selected in build_image.sh
       # (PATCHES_REF) and on the kernel builder recipes. When both are unchanged
@@ -217,7 +230,7 @@ jobs:
               sed -nE 's/^(PATCHES_REF|PATCHES_REPO|LINUX_REPO)=//p' image/build_image.sh
             } | sha256sum | cut -c1-16
           )
-          key="kernel-rpm-${psha:0:16}-${recipe}"
+          key="kernel-${KFORMAT}-${psha:0:16}-${recipe}"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
           echo "psha=$psha" >> "$GITHUB_OUTPUT"
           echo "key=$key" >> "$GITHUB_OUTPUT"
@@ -235,14 +248,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          shopt -s nullglob
           mkdir -p image/linux-bin
-          cp -v kernel-pkg/*.rpm image/linux-bin/
+          pkgs=(kernel-pkg/*.rpm kernel-pkg/*.deb)
+          [ ${#pkgs[@]} -gt 0 ] || { echo "::error::no kernel package in the cache"; exit 1; }
+          cp -v "${pkgs[@]}" image/linux-bin/
           if [ -f kernel-pkg/VERSION ]; then
             cp -v kernel-pkg/VERSION image/linux-bin/
           fi
           echo "Kernel package restored from cache: compilation skipped."
 
-      - name: Build PS5 kernel package (.rpm)
+      - name: Build PS5 kernel package
         if: steps.kcache.outputs.cache-hit != 'true'
         run: bash image/build_image.sh --distro "${DISTRO}" --variant image --kernel-only
 
@@ -267,10 +283,10 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          rpms=(image/linux-bin/*.rpm)
-          [ ${#rpms[@]} -gt 0 ] || { echo "::error::no .rpm produced in image/linux-bin"; exit 1; }
+          pkgs=(image/linux-bin/*.rpm image/linux-bin/*.deb)
+          [ ${#pkgs[@]} -gt 0 ] || { echo "::error::no .rpm/.deb produced in image/linux-bin"; exit 1; }
           mkdir -p kernel-pkg
-          sudo cp "${rpms[@]}" kernel-pkg/
+          sudo cp "${pkgs[@]}" kernel-pkg/
           if [ -f image/linux-bin/VERSION ]; then
             sudo cp image/linux-bin/VERSION kernel-pkg/
           fi
@@ -292,7 +308,7 @@ jobs:
       - name: Upload kernel package
         uses: actions/upload-artifact@v6
         with:
-          name: kernel-rpm
+          name: kernel-pkg
           path: kernel-pkg/
           retention-days: 7
           if-no-files-found: error
@@ -335,7 +351,7 @@ jobs:
       - name: Fetch kernel package
         uses: actions/download-artifact@v6
         with:
-          name: kernel-rpm
+          name: kernel-pkg
           path: image/linux-bin
 
       # One runner keeps the chroot, the raw disk image and the 7z volumes at
@@ -497,9 +513,15 @@ jobs:
         run: |
           set -euo pipefail
           stamp=$(date -u +%Y.%m.%d-%H%M%S)
+          case "${DISTRO}" in
+            fedora)     label="Fedora" ;;
+            ubuntu2604) label="Ubuntu 26.04" ;;
+            proxmox)    label="Proxmox VE 8" ;;
+            *)          label="${DISTRO^}" ;;
+          esac
           echo "stamp=$stamp" >> "$GITHUB_OUTPUT"
           echo "tag=ps5-${DISTRO}-images-${stamp}" >> "$GITHUB_OUTPUT"
-          echo "title=PS5 ${DISTRO^} — toutes les images (${stamp} UTC)" >> "$GITHUB_OUTPUT"
+          echo "title=PS5 ${label} — toutes les images (${stamp} UTC)" >> "$GITHUB_OUTPUT"
           echo "Release tag: ps5-${DISTRO}-images-${stamp}"
 
       - name: Assemble release notes
@@ -512,6 +534,12 @@ jobs:
           PSHA: ${{ needs.kernel.outputs.psha }}
         run: |
           set -euo pipefail
+          case "${DISTRO}" in
+            fedora)     label="Fedora" ;;
+            ubuntu2604) label="Ubuntu 26.04" ;;
+            proxmox)    label="Proxmox VE 8" ;;
+            *)          label="${DISTRO^}" ;;
+          esac
           mapfile -t editions < <(jq -r '.[]' <<<"$EDITIONS")
           published=()
           failed=()
@@ -524,7 +552,7 @@ jobs:
           done
 
           {
-            printf '# PS5 %s — toutes les images (%s UTC)\n\n' "${DISTRO^}" "$STAMP"
+            printf '# PS5 %s — toutes les images (%s UTC)\n\n' "$label" "$STAMP"
             printf 'Une seule release par build : les images de toutes les éditions publiées par ce run sont ici.\n\n'
             if [ -n "${KVER:-}" ] && [ "$KVER" != unknown ]; then
               printf 'Noyau : `%s` · patches [`%s`](https://github.com/ps5-linux/ps5-linux-patches/commit/%s)\n\n' "$KVER" "$PSHA" "$PSHA"
