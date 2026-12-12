@@ -107,8 +107,13 @@ jobs:
             net/netfilter/nft_compat.ko
             net/netfilter/xt_set.ko
             net/ipv4/netfilter/ip_tables.ko
-            net/ipv4/netfilter/iptable_nat.ko
             net/ipv4/netfilter/iptable_filter.ko
+            net/ipv4/netfilter/iptable_nat.ko
+            net/ipv4/netfilter/iptable_mangle.ko
+            net/ipv4/netfilter/iptable_raw.ko
+            net/ipv6/netfilter/ip6_tables.ko
+            net/ipv6/netfilter/ip6table_filter.ko
+            net/ipv6/netfilter/ip6table_nat.ko
             drivers/net/macvlan.ko
             net/8021q/8021q.ko
           )
@@ -197,7 +202,8 @@ jobs:
 
           #### Options ajoutées
 
-          iptables legacy (\`NETFILTER_XTABLES_LEGACY\`), ipset, macvlan/macvtap,
+          iptables legacy complet (\`NETFILTER_XTABLES_LEGACY\`, tables filter,
+          nat, mangle et raw en IPv4 et IPv6), ipset, macvlan/macvtap,
           VLAN 802.1Q, aides conntrack FTP/TFTP/SIP/PPTP, règles iptables en plus
           (string, quota, statistic, recent, connbytes...), tc/netem, et
           \`/proc/config.gz\`. La liste exacte est dans
