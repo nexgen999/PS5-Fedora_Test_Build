@@ -19,10 +19,17 @@ jobs:
     if: github.event.label.name == 'run-ci' || github.event_name != 'pull_request_target'
     permissions:
       contents: write
+    # Une branche par distribution : Fedora, Ubuntu 26.04 et Proxmox VE 8. Chacune
+    # crée sa propre release ps5-<distro>-images-... ; un échec n'arrête pas les
+    # autres.
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [fedora, ubuntu2604, proxmox]
     uses: ./.github/workflows/build-image.yml
     with:
-      distro: fedora
+      distro: ${{ matrix.distro }}
       # Empty variant + all_editions = build every edition found in
-      # distros/fedora/*.yaml.
+      # distros/<distro>/*.yaml.
       all_editions: true
       variant: ''
