@@ -51,6 +51,7 @@ packages:
     - nano
     - curl
     - wget
+    - openssh-server
     - ca-certificates
     - cloud-guest-utils
     - kexec-tools
@@ -193,6 +194,12 @@ actions:
     # --- Balena Etcher (paquet .deb officiel ; il n'est pas sur Flathub) ---
     ETCHER_URL=$(curl -fsSL https://api.github.com/repos/balena-io/etcher/releases/latest \
         | grep -oE 'https[^"]*(amd64|x86_64)\.deb' | head -n 1 || true)
+    if [ -z "${ETCHER_URL:-}" ]; then
+        # L'API GitHub limite les appels sans jeton : on lit la page des releases.
+        ETCHER_URL=$(curl -fsSL https://github.com/balena-io/etcher/releases/latest \
+            | grep -oE '/balena-io/etcher/releases/download/[^"]*(amd64|x86_64)\.deb' | head -n 1 || true)
+        [ -n "${ETCHER_URL:-}" ] && ETCHER_URL="https://github.com$ETCHER_URL"
+    fi
     if [ -n "${ETCHER_URL:-}" ] && curl -fsSL -o /tmp/etcher.deb "$ETCHER_URL"; then
         apt-get install -y /tmp/etcher.deb || echo "AVERTISSEMENT: Balena Etcher non installé"
         rm -f /tmp/etcher.deb
@@ -210,9 +217,13 @@ actions:
     [ -x /usr/local/sbin/ps5_control ] || { echo "ERREUR: ps5_control absent"; exit 1; }
 
     # --- SSH ---
-    sed -i 's/^#*PermitRootLogin.*/PermitRootLogin no/'                /etc/ssh/sshd_config
-    sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
-    systemctl enable ssh
+    # openssh-server fournit sshd_config ; on tolère son absence.
+    if [ -f /etc/ssh/sshd_config ]; then
+        sed -i 's/^#*PermitRootLogin.*/PermitRootLogin no/'                /etc/ssh/sshd_config
+        sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+    else
+        echo "AVERTISSEMENT: /etc/ssh/sshd_config absent, réglages SSH ignorés"
+    fi
 
     # --- zram swap: half of RAM, zstd compressed ---
     printf '[zram0]\nzram-size = ram / 2\ncompression-algorithm = zstd\n' > /etc/systemd/zram-generator.conf
@@ -228,6 +239,7 @@ actions:
     }
     enable_unit bluetooth.service
     enable_unit cups.service
+    enable_unit ssh.service
     enable_unit gdm.service
     enable_unit gdm3.service
     systemctl set-default graphical.target
