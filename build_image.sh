@@ -24,6 +24,9 @@ EXPERIMENTAL_BAZZITE_REF="e8cd0a44dd231196db727dd3f2240e428e0035fa"
 EXPERIMENTAL_MWIFIEX_REF="1ce8d66"
 EXPERIMENTAL_PATCHES_REPO="https://github.com/VivaLaVent/ps5-linux-patches-rmux.git"
 EXPERIMENTAL_PATCHES_REF="8de2aff32314686792fb69b05ff2ebf8c120f67e"
+# Le .config de rmux annonce encore Linux 7.3.1 : le noyau experimental est
+# epingle sur v7.3.9, comme ps5-bazzite-deck.
+EXPERIMENTAL_LINUX_BRANCH="v7.3.9"
 
 MULTI_DISTROS="ubuntu2604 arch cachyos"
 
@@ -425,6 +428,9 @@ else
                 alpine rm -rf "/parent/$(basename "$dir")"
         done
         LINUX_BRANCH="v$(sed -nE 's/^# Linux\/[^ ]+ ([0-9]+\.[0-9]+(\.[0-9]+)?) .*/\1/p' "$PATCHES_DIR/.config" | head -1)"
+        if [ "$KERNEL_FLAVOR" = "experimental" ]; then
+            LINUX_BRANCH="$EXPERIMENTAL_LINUX_BRANCH"
+        fi
 
         run_stage "Clone kernel $LINUX_BRANCH" \
             git clone --branch "$LINUX_BRANCH" --depth 1 "$LINUX_REPO" "$LINUX_TMP_DIR"
