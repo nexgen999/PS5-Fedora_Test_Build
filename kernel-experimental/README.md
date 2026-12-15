@@ -7,7 +7,8 @@ Documentation détaillée (tous les changements par rapport à une build normale
 
 Ce que contient le noyau expérimental (`linux-ps5-experimental`) :
 
-- base **Linux 7.3.9** (le reste du dépôt est sur Linux 7.3.3) ;
+- base **Linux 7.3.9** (le reste du dépôt est sur Linux 7.3.3 ; le `.config` de rmux
+  annonce encore 7.3.1, le tag `v7.3.9` est donc épinglé dans `build_image.sh`) ;
 - le patch PS5 de rmux (`VivaLaVent/ps5-linux-patches-rmux`, branche `shitshow`) ;
 - les **30 patchs** de `VivaLaVent/ps5-bazzite-deck` (`kernel/patches/series`) :
   gouverneurs CPU/GPU, Bluetooth (Pro/MediaTek/IW620), RTC, ventilateur,
