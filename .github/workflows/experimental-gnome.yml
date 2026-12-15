@@ -1,0 +1,326 @@
+name: Experimental GNOME (kernel patché)
+
+# Edition EXPERIMENTALE seulement : Fedora GNOME + noyau Linux 7.3.9 avec les
+# patchs de ps5-bazzite-deck + options en plus (reseau/firewall, USB sans
+# veille, drivers Bluetooth...). Elle a son propre noyau, son propre dossier de
+# sortie et sa propre pre-release (tag ps5-fedora-exp) : aucune autre edition
+# n'est modifiee ni reconstruite. Lancement manuel uniquement.
+
+on:
+  workflow_dispatch:
+  # Un push qui touche uniquement la partie experimentale lance le build.
+  push:
+    paths:
+      - 'kernel-experimental/**'
+      - 'distros/fedora-exp/**'
+      - '.github/workflows/experimental-gnome.yml'
+
+permissions:
+  contents: write
+
+env:
+  TAG: ps5-fedora-exp
+  DISTRO: fedora-exp
+  VARIANT: image
+
+jobs:
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout image builder
+        uses: actions/checkout@v6
+        with:
+          path: image
+
+      - name: Build experimental kernel package
+        shell: bash
+        run: |
+          set -uo pipefail
+          # git.kernel.org limite les clones simultanes : on retente comme pour
+          # le noyau custom. La sortie reste dans build-<n>.log pour l'annotation.
+          for attempt in 1 2 3; do
+            echo "::group::Experimental kernel build, attempt $attempt"
+            bash image/build_image.sh --distro fedora-exp --variant image --kernel-only \
+              2>&1 | tee "build-${attempt}.log"
+            rc=${PIPESTATUS[0]}
+            echo "::endgroup::"
+            if [ "$rc" -eq 0 ]; then
+              exit 0
+            fi
+            echo "::warning::attempt $attempt failed (exit $rc)"
+            if [ "$attempt" = 3 ]; then
+              echo "::error::experimental kernel build failed 3 times"
+              exit 1
+            fi
+            sleep 120
+          done
+
+      - name: Show build log tail
+        if: failure()
+        shell: bash
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          logs=(build-*.log)
+          if [ ${#logs[@]} -eq 0 ]; then
+            echo "::error::no build log captured"
+            exit 0
+          fi
+          for f in "${logs[@]}"; do
+            msg=$(tail -n 80 "$f" | awk '{gsub(/%/,"%25"); gsub(/\r/,"%0D"); printf "%s%%0A", $0}' | cut -c1-8000)
+            echo "::error title=$f::${msg:-empty}"
+          done
+
+      - name: Check the built kernel
+        shell: bash
+        run: |
+          set -euo pipefail
+          kver=$(cat image/linux-bin-experimental/VERSION)
+          echo "Kernel built: $kver"
+          case "$kver" in
+            *-experimental) ;;
+            *) echo "::error::unexpected kernel version: $kver (want a -experimental suffix)"; exit 1 ;;
+          esac
+          cfg=image/linux-bin-experimental/staging/.config
+          for opt in \
+            'CONFIG_USB_AUTOSUSPEND_DELAY=-1' \
+            'CONFIG_LOG_BUF_SHIFT=20' \
+            'CONFIG_SUSPEND=y' \
+            'CONFIG_MT7921E=m' \
+            'CONFIG_NF_CONNTRACK_NETBIOS_NS=m' \
+            'CONFIG_IP_NF_IPTABLES_LEGACY=m' \
+            'CONFIG_IP_SET=m' \
+            'CONFIG_MACVLAN=m' \
+            'CONFIG_VLAN_8021Q=m' \
+            'CONFIG_BT_HCIUART=m' \
+            'CONFIG_BT_MTK=m'; do
+            grep -qx "$opt" "$cfg" || { echo "::error::missing config: $opt"; exit 1; }
+            echo "  ok  $opt"
+          done
+          for opt in \
+            'CONFIG_KEXEC_HANDOVER_ENABLE_DEFAULT is not set' \
+            'CONFIG_PS5_GPUFREQ is not set'; do
+            grep -qx "# $opt" "$cfg" || { echo "::error::missing config: # $opt"; exit 1; }
+            echo "  ok  # $opt"
+          done
+          base="image/linux-bin-experimental/staging/lib/modules/$kver/kernel"
+          for f in \
+            net/netfilter/nf_tables.ko \
+            net/netfilter/nft_compat.ko \
+            net/netfilter/xt_set.ko \
+            net/ipv4/netfilter/ip_tables.ko \
+            net/ipv4/netfilter/iptable_filter.ko \
+            net/ipv4/netfilter/iptable_nat.ko \
+            net/ipv4/netfilter/iptable_mangle.ko \
+            net/ipv4/netfilter/iptable_raw.ko \
+            net/ipv6/netfilter/ip6_tables.ko \
+            drivers/net/macvlan.ko \
+            net/8021q/8021q.ko; do
+            if sudo test -f "$base/$f.zst" || sudo test -f "$base/$f"; then
+              echo "  ok  $f"
+            else
+              echo "::error::module not built: $f"
+              exit 1
+            fi
+          done
+          # Wi-Fi driver built out-of-tree against this kernel.
+          ls image/linux-bin-experimental/staging/lib/modules/"$kver"/extra/ps5-iw620/moal.ko
+
+      - name: Collect kernel package
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          pkgs=(image/linux-bin-experimental/linux-ps5-experimental-*.rpm)
+          if [ ${#pkgs[@]} -ne 1 ]; then
+            echo "::error::expected one experimental kernel rpm, found ${#pkgs[@]}"
+            ls -l image/linux-bin-experimental || true
+            exit 1
+          fi
+          mkdir -p kernel-pkg
+          sudo cp "${pkgs[0]}" kernel-pkg/linux-ps5-experimental.rpm
+          sudo chown "$(id -u):$(id -g)" kernel-pkg/linux-ps5-experimental.rpm
+          cat image/linux-bin-experimental/VERSION > kernel-pkg/VERSION
+          ls -lh kernel-pkg/
+
+      - name: Upload kernel package
+        uses: actions/upload-artifact@v6
+        with:
+          name: kernel-pkg-fedora-exp
+          path: kernel-pkg/
+          retention-days: 7
+          if-no-files-found: error
+
+  image:
+    needs: kernel
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Checkout image builder
+        uses: actions/checkout@v6
+        with:
+          path: image
+
+      - name: Fetch experimental kernel package
+        uses: actions/download-artifact@v6
+        with:
+          name: kernel-pkg-fedora-exp
+          path: image/linux-bin-experimental
+
+      - name: Free runner disk space
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
+          sudo apt-get clean || true
+          df -h / /tmp
+
+      - name: Build experimental GNOME image
+        shell: bash
+        run: |
+          set -o pipefail
+          bash image/build_image.sh --distro fedora-exp --variant image 2>&1 | tee build.log
+
+      - name: Report failed build
+        if: failure()
+        shell: bash
+        run: |
+          echo "::error title=experimental build error::$(tail -n 8 build.log | tr '\n' ' ' | cut -c1-900)"
+          exit 1
+
+      - name: Compress and split image into 1.5GB parts (7z)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update && sudo apt-get install -y p7zip-full
+          img=$(bash image/build_image.sh --distro fedora-exp --variant image --print-name)
+          7z a -t7z -mx=4 -v1500m "image/output/${img}.img.7z" "image/output/${img}.img"
+
+      - name: Save build metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p meta
+          img=$(bash image/build_image.sh --distro fedora-exp --variant image --print-name)
+          sha256sum image/output/*.img.7z.* | sed 's|image/output/||' > "meta/${img}.sha256"
+          echo "$img" > meta/img_name
+          cat image/linux-bin-experimental/VERSION > meta/kver
+          date -u +%Y%m%d-%H%M%S > meta/ts
+          cat "meta/${img}.sha256"
+
+      - name: Upload image parts
+        uses: actions/upload-artifact@v6
+        with:
+          name: ps5-fedora-exp-img
+          path: image/output/*.img.7z.*
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload build metadata
+        uses: actions/upload-artifact@v6
+        with:
+          name: meta-fedora-exp
+          path: meta/
+          retention-days: 7
+
+  publish:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout image builder
+        uses: actions/checkout@v6
+        with:
+          path: image
+
+      - name: Download image parts
+        uses: actions/download-artifact@v6
+        with:
+          name: ps5-fedora-exp-img
+          path: output
+
+      - name: Download kernel package
+        uses: actions/download-artifact@v6
+        with:
+          name: kernel-pkg-fedora-exp
+          path: kernel-pkg
+
+      - name: Download metadata
+        uses: actions/download-artifact@v6
+        with:
+          name: meta-fedora-exp
+          path: meta
+
+      - name: Write release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          img=$(cat meta/img_name)
+          kver=$(cat meta/kver)
+          repo="$GITHUB_REPOSITORY"
+          url="https://github.com/${repo}/releases/download/${TAG}"
+          {
+            echo "### Image EXPERIMENTALE Fedora GNOME — noyau \`${kver}\`"
+            echo
+            echo "Build de test separe : Fedora Workstation GNOME avec le noyau"
+            echo "expérimental (Linux 7.3.9 + patchs PS5 de \`ps5-bazzite-deck\` + options"
+            echo "réseau/firewall, USB sans veille, drivers Bluetooth en plus)."
+            echo "Les autres images du dépôt ne changent pas."
+            echo
+            echo '```'
+            echo "${url}/${img}.img.7z.001"
+            echo "${url}/linux-ps5-experimental.rpm"
+            echo '```'
+            echo
+            echo '**Flash** : télécharger tous les volumes et le `.sha256`, puis :'
+            echo
+            echo '```bash'
+            echo "sha256sum -c ${img}.sha256"
+            echo "cat ${img}.img.7z.* > ${img}.img.7z"
+            echo "7z x ${img}.img.7z"
+            echo "sudo dd if=${img}.img of=/dev/sdX bs=4M status=progress"
+            echo '```'
+            echo
+            echo "Noyau : \`${kver}\`. Le noyau seul est aussi publié en RPM"
+            echo "(\`linux-ps5-experimental.rpm\`) pour une console déjà sous Linux."
+            echo
+            echo '> Image de test : rien ne garantit qu elle démarre ou soit stable.'
+          } > body.md
+          cat body.md
+
+      - name: Publish the pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          img=$(cat meta/img_name)
+          title="🧪 PS5 Fedora GNOME expérimental — noyau $(cat meta/kver)"
+          if gh release view "$TAG" --repo "$repo" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$repo" --title "$title" --notes-file body.md
+          else
+            gh release create "$TAG" --repo "$repo" --title "$title" \
+              --notes-file body.md --target "$GITHUB_SHA" --prerelease
+          fi
+          # Volumes attendus : ceux de ce build (les anciens sont supprimes).
+          : > expected.txt
+          echo "${img}.sha256" >> expected.txt
+          echo "linux-ps5-experimental.rpm" >> expected.txt
+          awk '{ print $2 }' "meta/${img}.sha256" >> expected.txt
+          have=$(gh release view "$TAG" --repo "$repo" --json assets -q '.assets[].name' || true)
+          while IFS= read -r asset; do
+            [ -n "$asset" ] || continue
+            if ! grep -qxF "$asset" expected.txt; then
+              echo "Suppression de l'ancien fichier : $asset"
+              gh release delete-asset "$TAG" "$asset" --repo "$repo" --yes
+            fi
+          done <<< "$have"
+          cp "meta/${img}.sha256" "./${img}.sha256"
+          gh release upload "$TAG" output/*.img.7z.* "./${img}.sha256" \
+            kernel-pkg/linux-ps5-experimental.rpm --repo "$repo" --clobber
+          echo "Publié : ${repo}/releases/tag/${TAG}"

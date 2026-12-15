@@ -21,6 +21,13 @@ if [ "${CUSTOM:-0}" = 1 ]; then
     SPEC=/linux-ps5-custom.spec
     VERSION=${KVER%%-*}
     RELEASE=custom
+elif [ "${CUSTOM:-0}" = experimental ]; then
+    # Experimental kernel (fedora-exp edition): Linux 7.3.9 + Bazzite patches,
+    # own package name so it never replaces linux-ps5.
+    PKGNAME="linux-ps5-experimental"
+    SPEC=/linux-ps5-experimental.spec
+    VERSION=${KVER%%-*}
+    RELEASE=1
 else
     PKGNAME="linux-ps5"
     SPEC=/linux-ps5.spec

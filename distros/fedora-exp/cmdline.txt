@@ -1,0 +1,1 @@
+root=LABEL=__DISTRO__ rw rootwait console=ttyTitania0 console=tty0 mitigations=off preempt=full tsc=nowatchdog ttm.pages_limit=2621440 transparent_hugepage=always transparent_hugepage_shmem=within_size thp_anon=16K-2M:inherit thp_shmem=8K-2M:inherit init_on_alloc=0

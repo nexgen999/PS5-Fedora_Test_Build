@@ -75,7 +75,7 @@ EOF
             cp /repo/distros/${DISTRO}/grow-rootfs.service  "$STAGING/"
             cp /kernel-debs/*.deb                           "$STAGING/debs/"
             ;;
-        fedora)
+        fedora*)
             cp /repo/distros/${DISTRO}/grow-rootfs         "$STAGING/"
             cp /repo/distros/${DISTRO}/grow-rootfs.service "$STAGING/"
             mkdir -p "$STAGING/rpms"
