@@ -35,7 +35,7 @@ Document de référence de l'édition **expérimentale** du dépôt.
 **Ce qui ne change pas** : l'image est une copie exacte de l'édition Fedora Workstation GNOME.
 Le diff entre les deux YAML ne porte que sur `image.name` et `image.description`.
 Tous les paquets, réglages GNOME, comptes (`ps5/ps5`), autologin, zram, services PS5
-(`ps5-performance`, `ps5-iw620`, `ps5-no-sleep`), PS5 Fedora Manager, PS5 Hardware
+(`ps5fan`, `ps5boost`, `ps5-iw620`, `ps5-no-sleep`), PS5 Fedora Manager, PS5 Hardware
 Control, Steam, codecs RPM Fusion, Flathub, etc. sont identiques.
 
 ---
@@ -317,7 +317,7 @@ L'image expérimentale installe exactement la même liste que
 - GNOME complet (`@workstation-product-environment`, GDM, Nautilus, apps GNOME, Firefox),
   session Wayland, autologin `ps5/ps5`, langue FR/EN ;
 - Steam, Gamescope, MangoHud, GameMode, codecs RPM Fusion, Flathub, Etcher ;
-- `ps5-linux-tools` (`/usr/local/sbin/ps5_control`) + `ps5-performance.service` (ventilateur ON,
+- `ps5-linux-tools` (`/usr/local/sbin/ps5_control`) + `ps5fan.service` / `ps5boost.service` (ventilateur ON,
   boost ON au démarrage) ;
 - PS5 Fedora Manager et PS5 Hardware Control (installés via leurs dépôts) ;
 - Wi-Fi interne : `ps5-iw620.service` + `/usr/local/sbin/ps5-iw620-load` (copie du firmware

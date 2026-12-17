@@ -21,7 +21,7 @@ packages:
         - gnome-shell
         - gnome-session
         - gnome-classic-session
-        - gnome-terminal
+        - ptyxis
         - gdm
         - mutter
         - nautilus
@@ -69,7 +69,6 @@ packages:
         - gnome-weather
         - file-roller
         - loupe
-        - evince
         - papers
         - papers-nautilus
         - baobab
@@ -322,7 +321,7 @@ actions:
           echo "Error: @workstation-product-environment impossible, repli sur @gnome-desktop"
           dnf install -y --skip-unavailable @gnome-desktop || true
           dnf install -y --skip-unavailable gnome-shell gnome-session gdm nautilus \
-              gnome-terminal gnome-control-center gnome-software || true
+              ptyxis gnome-control-center gnome-software || true
       fi
       # Filet de sécurité : la session GNOME et son gestionnaire restent
       # installés même si le groupe comps n'a pas fourni gnome-shell.
@@ -364,7 +363,7 @@ actions:
       # éditions : install.sh du dépôt lance « systemctl daemon-reload » puis
       # « systemctl enable --now ps5fan/ps5boost », qui échouent dans le chroot
       # de construction (aucun bus système) ; son unité n'est de toute façon pas
-      # utilisée, le fan/boost passant par ps5-performance.service.
+      # utilisée, le fan/boost passant par ps5fan.service et ps5boost.service.
       install -m 0755 ps5_control /usr/local/sbin/ps5_control
       cd /
       rm -rf /tmp/ps5-linux-tools
@@ -444,7 +443,7 @@ actions:
       cat << 'EOF' > "/home/ps5/.local/share/nautilus/scripts/Ouvrir dans le terminal"
       #!/usr/bin/env bash
       cd "${NAUTILUS_SCRIPT_CURRENT_URI#file://}" 2>/dev/null || cd "$HOME"
-      exec gnome-terminal
+      exec ptyxis --working-directory="$PWD"
       EOF
       chmod 0755 "/home/ps5/.local/share/nautilus/scripts/Ouvrir dans le terminal"
 
@@ -463,7 +462,7 @@ actions:
         fi
       fi
       [ -z "$TARGET" ] && TARGET="$HOME"
-      exec gnome-terminal --working-directory="$TARGET"
+      exec ptyxis --working-directory="$TARGET"
       EOF
       chmod 0755 /home/ps5/.local/bin/open-term-here
 
@@ -635,25 +634,41 @@ actions:
       su - ps5 -c "curl -L https://github.com/SteamDeckHomebrew/decky-installer/releases/latest/download/install_release.sh | sh" || true
 
       # --- Service systemd automatique pour Fan ON et Boost ON ---
-      cat > /etc/systemd/system/ps5-performance.service <<'EOF'
+      cat > /etc/systemd/system/ps5fan.service <<'EOF'
       [Unit]
-      Description=PS5 Fan Control and Boost Mode
-      After=multi-user.target
+      Description=Enable PS5 fan control
+      After=dev-icc.device
+      ConditionPathExists=/dev/icc
 
       [Service]
       Type=oneshot
       ExecStart=/usr/local/sbin/ps5_control --fan on
-      ExecStartPost=/usr/local/sbin/ps5_control --boost on
+      ExecStop=/usr/local/sbin/ps5_control --fan off
       RemainAfterExit=yes
 
       [Install]
       WantedBy=multi-user.target
       EOF
-      # ps5_control a été compilé en post-packages, avant ce fichier : le
-      # service fan/boost ne peut pas pointer vers un binaire absent.
+      cat > /etc/systemd/system/ps5boost.service <<'EOF'
+      [Unit]
+      Description=Enable PS5 boost mode
+      After=dev-mp1.device
+      ConditionPathExists=/dev/mp1
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/ps5_control --boost on
+      ExecStop=/usr/local/sbin/ps5_control --boost off
+      RemainAfterExit=yes
+
+      [Install]
+      WantedBy=multi-user.target
+      EOF
+      # ps5_control a été compilé en post-packages, avant ces fichiers : les
+      # services fan/boost ne peuvent pas pointer vers un binaire absent.
       [ -x /usr/local/sbin/ps5_control ] \
-          || { echo "ERREUR: ps5_control absent pour ps5-performance.service"; exit 1; }
-      systemctl enable ps5-performance.service
+          || { echo "ERREUR: ps5_control absent pour les services ps5fan/ps5boost"; exit 1; }
+      systemctl enable ps5fan.service ps5boost.service
 
       # --- Installation PS5 Fedora Manager ---
       git clone https://github.com/nexgen999/ps5-fedora-manager.git /tmp/ps5-fedora-manager

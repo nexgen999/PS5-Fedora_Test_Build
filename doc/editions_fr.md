@@ -56,8 +56,9 @@ Tout ce qui suit est présent dans **chaque** image Fedora, quelle que soit l'é
   `linux-firmware`, SSH.
 - **WiFi interne IW620** : service `ps5-iw620.service` qui récupère le firmware depuis
   l'ESP, décharge `moal` si nécessaire et réactive le radio.
-- **Fan ON + Boost ON** : `ps5-performance.service` (oneshot) appelle `ps5_control --fan on`
-  puis `--boost on`, binaire compilé depuis `ps5-linux-tools`.
+- **Fan ON + Boost ON** : `ps5fan.service` (`ps5_control --fan on`) et `ps5boost.service`
+  (`ps5_control --boost on`), unités oneshot identiques à `ps5-linux-tools` (noms reconnus par
+  le PS5 Fedora Manager), binaire compilé depuis `ps5-linux-tools`.
 - Rootfs extensible (`grow-rootfs.service`), zram = moitié de la RAM en zstd, SELinux
   désactivé.
 - XWayland (`xorg-x11-server-Xwayland`) pour les applications X11, polkit, portals,
@@ -124,7 +125,7 @@ Ordre garanti pour le fan : `ps5-linux-tools` est compilé (`make`) puis son bin
 copié dans `/usr/local/sbin/ps5_control` en `post-packages` (son `install.sh` n'est pas
 utilisé : il lance `systemctl daemon-reload`/`enable --now`, impossible dans le chroot de
 construction). Le binaire existe donc avant que `post-files` n'active
-`ps5-performance.service` (`--fan on` puis `--boost on`) ; les deux étapes échouent
+`ps5fan.service` et `ps5boost.service` (`--fan on` et `--boost on`) ; les deux étapes échouent
 explicitement s'il manque. PS5 Hardware Control, dont l'installateur refuse de tourner en
 root, est installé en `post-files` en tant que `ps5` avec `--force`.
 

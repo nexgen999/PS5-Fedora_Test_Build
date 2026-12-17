@@ -71,7 +71,7 @@ en découlent presque toujours.
 | Console minimal figée sur le log de boot (curseur, aucune commande) | `systemctl status ps5-console getty@tty1`, `journalctl -b -u ps5-console`, `cat /sys/class/tty/console/active` | la console PS5 est `ttyTitania0`, pas un VT : l'autologin est posé sur le modèle `getty@.service`/`serial-getty@.service` et `ps5-console` démarre un `agetty` s'il n'y a aucun getty ; secours `Ctrl+Alt+F2` (tty2) puis `ps5`/`ps5` |
 | Pas de réseau sur la minimal | `cat /var/log/ps5-network.log`, `nmcli -t -f STATE general`, `nmcli device status` | `ps5-network-setup` crée au boot un profil DHCP autoconnect par carte filaire (`dhclient` en secours) ; sinon menu « Réseau » ou `sudo nmtui` ; WiFi interne via `systemctl status ps5-iw620` |
 | Installation d'un bureau impossible depuis le menu | `dnf` sans accès Internet ou groupe indisponible | `sudo ps5-desktop-setup --list`, journal `/var/log/ps5-desktop-setup.log`, `sudo dnf makecache` puis relancer |
-| Ventilateur/boost inactifs | `systemctl status ps5-performance`, `ps5_control --fan on` | le binaire est dans `/usr/local/sbin/ps5_control`, service oneshot |
+| Ventilateur/boost inactifs | `systemctl status ps5fan ps5boost`, `ps5_control --fan on` | le binaire est dans `/usr/local/sbin/ps5_control`, services oneshot |
 | PS5 Fedora Manager absente | `ls /usr/share/applications | grep -i ps5` | le bloc d'installation est dans `post-files` ; `update-desktop-database` |
 | Mauvaise résolution / pas de Vulkan | `vulkaninfo --summary`, `journalctl -b -u gdm` (ou `-u sddm`) | la pile Mesa/amdgl est dans le socle minimal depuis cette version ; un « failed to create GBM buffer » indique un paquet Mesa manquant |
 

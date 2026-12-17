@@ -55,8 +55,9 @@ Present in **every** Fedora image, whatever the edition:
   `linux-firmware`, SSH.
 - **Internal IW620 WiFi**: `ps5-iw620.service` copies the firmware from the ESP, unloads
   `moal` when needed and re-enables the radio.
-- **Fan ON + Boost ON**: `ps5-performance.service` (oneshot) runs `ps5_control --fan on`
-  then `--boost on`, built from `ps5-linux-tools`.
+- **Fan ON + Boost ON**: `ps5fan.service` (`ps5_control --fan on`) and `ps5boost.service`
+  (`ps5_control --boost on`), oneshot units identical to `ps5-linux-tools` (names used by
+  PS5 Fedora Manager), built from `ps5-linux-tools`.
 - Growable rootfs (`grow-rootfs.service`), zram = half the RAM with zstd, SELinux disabled.
 - XWayland (`xorg-x11-server-Xwayland`) for X11 apps, polkit, portals, fonts,
   `bash-completion`.
@@ -114,8 +115,8 @@ Manager**, **PS5 Hardware Control** (PyQt6 UI) and fan/boost enabled at boot. Pi
 Guaranteed fan ordering: `ps5-linux-tools` is built (`make`) and its binary copied to
 `/usr/local/sbin/ps5_control` in `post-packages` (its `install.sh` is not used: it runs
 `systemctl daemon-reload`/`enable --now`, which cannot work in the build chroot). The
-binary therefore exists before `post-files` enables `ps5-performance.service` (`--fan on`
-then `--boost on`); both steps fail loudly if it is missing. PS5 Hardware Control, whose
+binary therefore exists before `post-files` enables `ps5fan.service` and `ps5boost.service` (`--fan on` and `--boost on`); both steps fail loudly
+if it is missing. PS5 Hardware Control, whose
 installer refuses to run as root, is installed in `post-files` as `ps5` with `--force`.
 
 It needs a **16 GB** image (instead of the 12 GB default): the complete Workstation
