@@ -187,8 +187,9 @@ actions:
     SCRIPT
     chmod 0755 /usr/local/sbin/ps5-locale
 
-    # --- Flathub + Extension Manager ---
+    # --- Flathub, FlatPark + Extension Manager ---
     flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
+    flatpak remote-add --if-not-exists flatpark https://dl.flatpark.org/flatpak.flatpakrepo || true
     flatpak install -y --system flathub com.mattjakeman.ExtensionManager || true
 
     # --- Balena Etcher (paquet .deb officiel ; il n'est pas sur Flathub) ---

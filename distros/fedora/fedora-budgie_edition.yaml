@@ -270,8 +270,9 @@ actions:
       # --- Steam pilotes graphiques 32 bits ---
       dnf install -y mesa-vulkan-drivers.i686 mesa-dri-drivers.i686 libva.i686 || true
 
-      # --- Flathub ---
+      # --- Flathub & FlatPark ---
       flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
+      flatpak remote-add --if-not-exists flatpark https://dl.flatpark.org/flatpak.flatpakrepo || true
 
       # --- Installation de Balena Etcher uniquement ---
       ETCHER_URL=$(curl -s https://api.github.com/repos/balena-io/etcher/releases/latest | grep "browser_download_url.*x86_64.rpm" | cut -d '"' -f 4 | head -n 1)
@@ -566,6 +567,15 @@ actions:
       ./install.sh
       cd /
       rm -rf /tmp/ps5-fedora-manager
+      update-desktop-database /usr/share/applications/ || true
+
+      # --- Installation PS5 Fedora Gaming Center ---
+      git clone https://github.com/nexgen999/PS5-Fedora_Gaming-Center.git /tmp/gaming-center
+      cd /tmp/gaming-center
+      chmod +x app/install.sh
+      ./app/install.sh
+      cd /
+      rm -rf /tmp/gaming-center
       update-desktop-database /usr/share/applications/ || true
 
       # --- Install custom kernel rpm ---
