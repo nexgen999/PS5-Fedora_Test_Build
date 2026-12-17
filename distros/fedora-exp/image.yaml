@@ -50,6 +50,11 @@ packages:
         - gnome-calculator
         - gnome-tweaks
         - gnome-extensions-app
+        - dconf
+        - unzip
+        - gnome-menus
+        - gnome-shell-extension-appindicator
+        - libgtop2
         - gnome-software
         - gnome-initial-setup
         - gnome-boxes
@@ -353,6 +358,116 @@ actions:
 
       # Flatpak minimal (Extension Manager uniquement pour le bureau)
       flatpak install -y flathub com.mattjakeman.ExtensionManager || true
+
+      # --- Extensions GNOME préinstallées ---
+      # Liste fixe : UUID|actif (1 = activée par défaut à la connexion).
+      # La version compatible avec la version de GNOME Shell de l'image est
+      # téléchargée sur extensions.gnome.org et installée comme extension
+      # système. Celles déjà fournies par un paquet RPM (GSConnect, AppIndicator)
+      # sont conservées telles quelles.
+      GNOME_EXTENSIONS="
+      arcmenu@arcmenu.com|0
+      bluetooth-battery-monitor@v8v88v8v88.com|1
+      blur-my-shell@aunetx|0
+      clipboard-indicator@tudmotu.com|1
+      dash-to-dock@micxgx.gmail.com|1
+      dhruva@narkagni|0
+      eepresetselector@ulville.github.io|0
+      just-perfection-desktop@just-perfection|1
+      tilingshell@ferrarodomenico.com|1
+      Vitals@CoreCoding.com|1
+      appindicatorsupport@rgcjonas.gmail.com|0
+      gsconnect@andyholmes.github.io|0
+      "
+      SHELL_MAJOR=$(gnome-shell --version 2>/dev/null | sed -n 's/.*GNOME Shell \([0-9][0-9]*\).*/\1/p' || true)
+      if [ -z "$SHELL_MAJOR" ]; then
+          SHELL_MAJOR=$(rpm -q --qf '%{VERSION}\n' gnome-shell 2>/dev/null | cut -d. -f1 || true)
+      fi
+      [ -n "$SHELL_MAJOR" ] || { echo "ERREUR: version de GNOME Shell introuvable"; exit 1; }
+      echo "Extensions GNOME : version de shell détectée = $SHELL_MAJOR"
+      EXT_DIR=/usr/share/gnome-shell/extensions
+      mkdir -p "$EXT_DIR"
+      ENABLED_EXT=""
+      while IFS='|' read -r uuid active; do
+          uuid=$(printf '%s' "$uuid" | tr -d '[:space:]')
+          active=$(printf '%s' "$active" | tr -d '[:space:]')
+          [ -n "$uuid" ] || continue
+          target="$EXT_DIR/$uuid"
+          if [ -f "$target/metadata.json" ]; then
+              echo "  déjà présente : $uuid"
+          else
+              info_url="https://extensions.gnome.org/extension-info/?uuid=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$uuid")&shell_version=$SHELL_MAJOR"
+              info=$(curl -fsSL -A 'Mozilla/5.0' "$info_url" || true)
+              dl=$(printf '%s' "$info" | python3 -c 'import sys,json; d=json.load(sys.stdin); major=sys.argv[1]; print((d.get("download_url") or "") if major in d.get("shell_version_map", {}) else "")' "$SHELL_MAJOR" 2>/dev/null || true)
+              if [ -z "$dl" ]; then
+                  echo "  AVERTISSEMENT: $uuid pas compatible avec GNOME $SHELL_MAJOR (ou introuvable), ignorée"
+              else
+                  tmp=$(mktemp -d)
+                  if curl -fsSL -A 'Mozilla/5.0' -o "$tmp/ext.zip" "https://extensions.gnome.org$dl" \
+                     && unzip -q "$tmp/ext.zip" -d "$tmp/ext" \
+                     && [ -f "$tmp/ext/metadata.json" ]; then
+                      rm -rf "$target"
+                      mkdir -p "$target"
+                      cp -a "$tmp/ext/." "$target/"
+                      chown -R root:root "$target"
+                      chmod -R u+rwX,go+rX,go-w "$target"
+                      if [ -d "$target/schemas" ]; then
+                          glib-compile-schemas "$target/schemas"
+                      fi
+                      echo "  installée : $uuid"
+                  else
+                      echo "  AVERTISSEMENT: téléchargement ou extraction de $uuid en échec, ignorée"
+                  fi
+                  rm -rf "$tmp"
+              fi
+          fi
+          if [ "$active" = "1" ]; then
+              if [ -f "$target/metadata.json" ]; then
+                  ENABLED_EXT="${ENABLED_EXT:+$ENABLED_EXT, }'$uuid'"
+              else
+                  echo "  AVERTISSEMENT: $uuid demandée active mais absente"
+              fi
+          fi
+      done <<< "$GNOME_EXTENSIONS"
+
+      # Active les extensions choisies sans effacer les valeurs par défaut de Fedora.
+      DEFAULT_EXT="$(GSETTINGS_BACKEND=memory gsettings get org.gnome.shell enabled-extensions 2>/dev/null || true)"
+      ENABLED_ALL=$(python3 - "$DEFAULT_EXT" "$ENABLED_EXT" <<'PY'
+      import ast
+      import sys
+
+      raw = (sys.argv[1] if len(sys.argv) > 1 else "").strip()
+      added = sys.argv[2] if len(sys.argv) > 2 else ""
+      if raw.startswith("@as "):
+          raw = raw[4:].strip()
+      try:
+          current = ast.literal_eval(raw) if raw else []
+          if not isinstance(current, list):
+              current = []
+      except Exception:
+          current = []
+      for item in added.split(","):
+          item = item.strip().strip("'\"")
+          if item and item not in current:
+              current.append(item)
+      if not current:
+          print("@as []")
+      else:
+          print("[" + ", ".join("'" + str(x).replace("'", "\\'") + "'" for x in current) + "]")
+      PY
+      )
+      install -d /etc/dconf/db/local.d /etc/dconf/profile
+      cat > /etc/dconf/db/local.d/00-ps5-extensions <<EOF
+      [org/gnome/shell]
+      enabled-extensions=$ENABLED_ALL
+      EOF
+      if [ ! -f /etc/dconf/profile/user ]; then
+          printf 'user-db:user\nsystem-db:local\n' > /etc/dconf/profile/user
+      elif ! grep -qx 'system-db:local' /etc/dconf/profile/user; then
+          printf '\nsystem-db:local\n' >> /etc/dconf/profile/user
+      fi
+      dconf update
+      echo "Extensions GNOME activées par défaut : $ENABLED_ALL"
 
       # --- Compilation des outils ps5-linux-tools (fan / boost) ---
       # Dépendances : git make gcc zlib-devel (déjà dans packages).

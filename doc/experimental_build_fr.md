@@ -325,7 +325,15 @@ L'image expérimentale installe exactement la même liste que
 - zram (`ram / 2`, zstd) ;
 - `ps5-no-sleep` (veille système et écran désactivées) ;
 - SSH activé (root interdit, mot de passe autorisé), CUPS, Bluetooth, Avahi ;
-- Decky Loader, clavier/souris, imprimantes, outils dev, etc.
+- Decky Loader, clavier/souris, imprimantes, outils dev, etc. ;
+- extensions GNOME préinstallées depuis extensions.gnome.org (version compatible
+  avec GNOME 51 choisie au build) : ArcMenu, Bluetooth Battery Monitor, Blur my Shell,
+  Clipboard Indicator, Dash to Dock, Dhruva, Just Perfection, Tiling Shell, Vitals,
+  AppIndicator (paquet Fedora) et GSConnect (paquet Fedora). Les extensions actives
+  par défaut sont Bluetooth Battery Monitor, Clipboard Indicator, Dash to Dock,
+  Just Perfection, Tiling Shell et Vitals ; les autres sont installées mais désactivées.
+  EasyEffects Preset Selector est ignorée tant que son auteur ne publie pas de version
+  compatible GNOME 51. La liste est dans `distros/fedora-exp/image.yaml`.
 
 **Seules différences côté logiciels** : le RPM noyau installé est `linux-ps5-experimental`
 (via `/opt/rpms/*.rpm`), et le fichier `/etc/modprobe.d/ps5-experimental.conf` est ajouté

@@ -15,6 +15,10 @@ on:
       - 'distros/fedora-exp/**'
       - '.github/workflows/experimental-gnome.yml'
 
+concurrency:
+  group: experimental-gnome-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -270,6 +274,12 @@ jobs:
             echo "expérimental (Linux 7.3.9 + patchs PS5 de \`ps5-bazzite-deck\` + options"
             echo "réseau/firewall, USB sans veille, drivers Bluetooth en plus)."
             echo "Les autres images du dépôt ne changent pas."
+            echo
+            echo "Extensions GNOME préinstallées : ArcMenu, Bluetooth Battery Monitor (active),"
+            echo "Blur my Shell, Clipboard Indicator (active), Dash to Dock (active), Dhruva,"
+            echo "Just Perfection (active), Tiling Shell (active), Vitals (active), AppIndicator"
+            echo "et GSConnect (actives par défaut : Bluetooth Battery Monitor, Clipboard"
+            echo "Indicator, Dash to Dock, Just Perfection, Tiling Shell, Vitals)."
             echo
             echo '```'
             echo "${url}/${img}.img.7z.001"
