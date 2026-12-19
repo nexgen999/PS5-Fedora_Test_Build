@@ -36,9 +36,10 @@ Index des documents du dépôt. Chaque sujet existe en français et en anglais.
 | [`editor_fr.md`](editor_fr.md) / [`editor_en.md`](editor_en.md) | éditeur Tkinter : sources, paquets, blocs, ajouts, comparatif |
 | [`ci_fr.md`](ci_fr.md) / [`ci_en.md`](ci_en.md) | workflows GitHub Actions, sync check, parallélisme, cache, artefacts, releases |
 | [`troubleshooting_fr.md`](troubleshooting_fr.md) / [`troubleshooting_en.md`](troubleshooting_en.md) | catalogue de symptômes et solutions |
-| [`experimental_build_fr.md`](experimental_build_fr.md) | build Fedora GNOME expérimentale de la branche `experimental` (Linux 7.3.9 + patchs) |
 | [`docker_runtipi-setup_full.md`](docker_runtipi-setup_full.md) / [`docker_runtipi-setup_full_en.md`](docker_runtipi-setup_full_en.md) | Docker + Runtipi sur la PS5 : noyau custom (branche `kernel`), installation, domaine local, certificat, commandes, retour arrière |
 
+Sur la branche `experimental`, `experimental_build_fr.md` décrit la build Fedora GNOME
+avec Linux 7.3.9 et ses patchs.
 
 ## Fichiers générés
 
