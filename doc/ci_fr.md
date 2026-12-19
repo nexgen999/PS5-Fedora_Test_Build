@@ -14,11 +14,9 @@ noyau et comment lire un run rouge.
 | Déclencheur | Fichier | Effet |
 |---|---|---|
 | Push sur `main` | `.github/workflows/trigger-builds.yml` (workflow `deploy`) | lance `build-image.yml`, sauf si le commit ne touche que `tools/**`, `doc/**`, `**.md`, `.gitignore` ou les workflows de maintenance |
-| Push sur `main`, `kernel`, `experimental` / PR vers `main` | `.github/workflows/sync-check.yml` | vérifie que `distros/fedora-src/` et `distros/fedora/` sont synchronisés (`assemble_fedora_yaml.py --check --validate`) et que `build_image.sh` passe `bash -n` |
+| Push sur `main` / PR vers `main` | `.github/workflows/sync-check.yml` | vérifie que `distros/fedora-src/` et `distros/fedora/` sont synchronisés (`assemble_fedora_yaml.py --check --validate`) et que `build_image.sh` passe `bash -n` |
 | Lancement manuel | Actions → **deploy** ou **Build Image** → *Run workflow* | formulaire avec cases à cocher (voir ci-dessous) |
 | Pull request étiquetée `run-ci` | `trigger-builds.yml` | construit la PR sans publier de release |
-| Push sur `kernel` | `kernel-custom.yml` (branche `kernel` uniquement) | construit les noyaux custom si leurs entrées ont changé |
-| Push sur `experimental` | `experimental-gnome.yml` (branche `experimental` uniquement) | construit l'image expérimentale et son noyau 7.3.9 |
 
 ### Formulaire de lancement manuel
 
@@ -135,22 +133,6 @@ reste lisible et les liens de téléchargement ne changent jamais.
 7z x ps5-fedora-kde_edition.img.7z.001
 ```
 
-## Noyaux custom et build expérimentale (autres branches)
-
-`main` ne contient que les images standard et le noyau PS5 officiel. Les deux workflows
-spécialisés vivent sur leurs branches dédiées (voir [`branches_fr.md`](branches_fr.md)) :
-
-- **`kernel`** : `kernel-custom.yml` publie les trois noyaux custom (options Docker et
-  réseau de `kernel-custom/netfilter.config`) dans les pré-releases
-  `ps5-fedora-kernel-custom`, `ps5-ubuntu2604-kernel-custom` et
-  `ps5-proxmox-kernel-custom`. `kernel-custom/plan.sh` compare l'empreinte des entrées
-  (config, commit des patches PS5, recettes) à celle publiée dans la release (asset
-  `BUILD_INFO`) : rien n'est recompilé quand tout est à jour.
-- **`experimental`** : `experimental-gnome.yml` construit l'image Fedora GNOME avec
-  Linux 7.3.9 et ses patchs, publiée dans la pré-release `ps5-fedora-exp`.
-
-Ces releases utilisent des tags fixes et sont des pré-releases : le badge *Latest* reste
-sur les releases d'images de `main`. L'élagage des releases de `main` ne les touche pas.
 
 ## Permissions et secrets
 

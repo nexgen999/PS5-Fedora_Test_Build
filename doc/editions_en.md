@@ -33,10 +33,6 @@ extras for Base and Workstation. The alternative desktops (COSMIC, Plasma, Sway,
 Miracle WM) are installed from their comps group in `post-packages`, so the final image
 contains far more than those 137 packages.
 
-Older GNOME Desktop, Dev, Gaming and Test editions are kept as archives in
-[`distros_test/fedora/`](../distros_test/fedora/); the workflow no longer discovers or
-builds them. To bring one back cleanly, convert it into a
-`distros/fedora-src/editions/` source and regenerate the final YAML.
 
 ## Shared Fedora base
 
@@ -46,7 +42,7 @@ Present in **every** Fedora image, whatever the edition:
   distrobuilder.
 - **PS5 kernel** compiled from `ps5-linux-patches` (tag `kernel-7.3.3-faffc7a`, see
   `PATCHES_REF` in `build_image.sh`), packaged as `.rpm` and installed into the image from
-  `/opt/rpms` in `post-files`. Custom kernel options live on the `kernel` branch.
+  `/opt/rpms` in `post-files`.
 - **Shared base**: packages from the `base` (47) and `desktop` (90) groups in
   `distros/fedora-src/common.yaml`, reusable `{{name}}` script blocks.
 - User `ps5` / password `ps5`, member of `wheel` with passwordless `sudo`, `root` locked

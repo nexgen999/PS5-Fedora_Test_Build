@@ -14,11 +14,9 @@ to read a red run.
 | Trigger | File | Effect |
 |---|---|---|
 | Push to `main` | `.github/workflows/trigger-builds.yml` (workflow `deploy`) | runs `build-image.yml`, unless the commit only touches `tools/**`, `doc/**`, `**.md`, `.gitignore` or maintenance workflows |
-| Push to `main`, `kernel`, `experimental` / PR to `main` | `.github/workflows/sync-check.yml` | checks `distros/fedora-src/` and `distros/fedora/` are in sync (`assemble_fedora_yaml.py --check --validate`) and `build_image.sh` passes `bash -n` |
+| Push to `main` / PR to `main` | `.github/workflows/sync-check.yml` | checks `distros/fedora-src/` and `distros/fedora/` are in sync (`assemble_fedora_yaml.py --check --validate`) and `build_image.sh` passes `bash -n` |
 | Manual run | Actions → **deploy** or **Build Image** → *Run workflow* | form with checkboxes (see below) |
 | Pull request labelled `run-ci` | `trigger-builds.yml` | builds the PR without publishing a release |
-| Push to `kernel` | `kernel-custom.yml` (`kernel` branch only) | rebuilds custom kernels when their inputs changed |
-| Push to `experimental` | `experimental-gnome.yml` (`experimental` branch only) | builds the experimental image and its 7.3.9 kernel |
 
 ### Manual run form
 
@@ -130,22 +128,6 @@ readable and download links never change.
 7z x ps5-fedora-kde_edition.img.7z.001
 ```
 
-## Custom kernels and experimental build (other branches)
-
-`main` only contains the standard images and the official PS5 kernel. The two specialised
-workflows live on their dedicated branches (see [`branches_en.md`](branches_en.md)):
-
-- **`kernel`**: `kernel-custom.yml` publishes the three custom kernels (Docker/network
-  options from `kernel-custom/netfilter.config`) in the
-  `ps5-fedora-kernel-custom`, `ps5-ubuntu2604-kernel-custom` and
-  `ps5-proxmox-kernel-custom` pre-releases. `kernel-custom/plan.sh` compares the
-  fingerprint of the inputs (config, PS5 patches commit, recipes) with the one published
-  in the release (`BUILD_INFO` asset): nothing is rebuilt when everything is current.
-- **`experimental`**: `experimental-gnome.yml` builds the Fedora GNOME image with
-  Linux 7.3.9 and its patches, published to the `ps5-fedora-exp` pre-release.
-
-These releases use fixed tags and are pre-releases: the *Latest* badge stays on `main`
-image releases. `main` release pruning never touches them.
 
 ## Permissions and secrets
 

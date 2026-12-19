@@ -12,8 +12,6 @@ on:
       - '**.md'
       - '.gitignore'
       - '.github/workflows/sync-check.yml'
-      - '.github/workflows/move-release-tag.yml'
-      - '.github/workflows/test-uploads.yml'
       - '.github/workflows/upstream-patches-watch.yml'
   pull_request_target:
     types: [labeled]

@@ -35,10 +35,6 @@ environnements de bureau alternatifs (COSMIC, Plasma, Sway, Niri, Miracle WM) so
 installés par leur groupe comps dans `post-packages`, donc l'image finale contient bien
 plus que ces 137 paquets.
 
-Les anciennes éditions GNOME Desktop, Dev, Gaming et Test sont conservées comme archives
-dans [`distros_test/fedora/`](../distros_test/fedora/) ; elles ne sont plus découvertes ni
-construites par le workflow. Pour les réintégrer proprement, il faut les convertir en
-sources `distros/fedora-src/editions/` et régénérer les YAML finaux.
 
 ## Socle commun à toutes les builds Fedora
 
@@ -48,8 +44,7 @@ Tout ce qui suit est présent dans **chaque** image Fedora, quelle que soit l'é
   construit par distrobuilder.
 - **Noyau PS5** compilé depuis `ps5-linux-patches` (tag `kernel-7.3.3-faffc7a`, voir
   `PATCHES_REF` dans `build_image.sh`), empaqueté en `.rpm` et installé dans l'image
-  depuis `/opt/rpms` par `post-files`. Les options noyau custom sont sur la branche
-  `kernel`.
+  depuis `/opt/rpms` par `post-files`.
 - **Socle commun** : paquets des groupes `base` (47) et `desktop` (90) dans
   `distros/fedora-src/common.yaml`, blocs `{{nom}}` réutilisables.
 - Utilisateur `ps5` / mot de passe `ps5`, groupe `wheel` avec `sudo` sans mot de passe,

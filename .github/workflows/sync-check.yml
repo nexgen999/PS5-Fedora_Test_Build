@@ -2,13 +2,12 @@ name: Sync check
 
 # Vérifie que les YAML finaux de distros/fedora/ correspondent exactement aux
 # sources de distros/fedora-src/ (common.yaml + editions/*.yaml), et que tous
-# les scripts bash générés restent valides. Utile sur main, kernel et
-# experimental : les trois branches partagent le même socle Fedora.
+# les scripts bash générés restent valides.
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, kernel, experimental]
+    branches: [main]
   pull_request:
     branches: [main]
 

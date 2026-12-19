@@ -1,29 +1,19 @@
 # PS5 Linux Image Builder
 
-Builds bootable Linux USB images for PlayStation 5 using Docker containers. `main`
-builds the standard images with the official PS5 kernel: Fedora (10 editions), Ubuntu
-26.04 (Resolute) and Proxmox VE 8, plus the multi-distro image.
-
-Custom kernels (Docker/network options for Fedora, Ubuntu 26.04 and Proxmox VE 8) live on
-the `kernel` branch. The experimental Fedora GNOME image with Linux 7.3.9 and extra PS5
-patches lives on the `experimental` branch.
+Builds bootable Linux USB images for PlayStation 5 using Docker containers: Fedora
+(10 editions), Ubuntu 26.04 (Resolute) and Proxmox VE 8, plus the multi-distro image.
+The standard images use the official PS5 kernel.
 
 ## Documentation
 
 Documentation is available in French and English (`doc/README.md` is the index):
 
-- [`doc/branches_fr.md`](doc/branches_fr.md) / [`doc/branches_en.md`](doc/branches_en.md) — the three branches (`main`, `kernel`, `experimental`), what lives where and the YAML sync check
 - [`doc/editions_fr.md`](doc/editions_fr.md) / [`doc/editions_en.md`](doc/editions_en.md) — every Fedora build: content, desktop/session, autologin, when to pick it, limits
 - [`doc/builder_fr.md`](doc/builder_fr.md) / [`doc/builder_en.md`](doc/builder_en.md) — how the builder works: kernel/rootfs/image stages, Fedora source files, edition YAML anatomy, CI and releases
 - [`doc/editor_fr.md`](doc/editor_fr.md) / [`doc/editor_en.md`](doc/editor_en.md) — the graphical source editor: checkboxes, additions tab, build comparison
 - [`doc/ci_fr.md`](doc/ci_fr.md) / [`doc/ci_en.md`](doc/ci_en.md) — GitHub Actions: triggers, sync check, parallel matrix, kernel cache, artifacts, releases and pruning
 - [`doc/troubleshooting_fr.md`](doc/troubleshooting_fr.md) / [`doc/troubleshooting_en.md`](doc/troubleshooting_en.md) — symptom/cause/fix catalogue for builds, CI, YAML and the running PS5
-- [`doc/docker_runtipi-setup_full.md`](doc/docker_runtipi-setup_full.md) / [`doc/docker_runtipi-setup_full_en.md`](doc/docker_runtipi-setup_full_en.md) — Docker + Runtipi on the PS5 with the custom kernel from the `kernel` branch
 - [`doc/README.md`](doc/README.md) — documentation index and reading order
-
-The experimental build is documented in `doc/experimental_build_fr.md` on the
-`experimental` branch. The custom-kernel workflow and options live in `kernel-custom/`
-on the `kernel` branch.
 
 ## Prerequisites
 
@@ -130,8 +120,6 @@ editions built by one CI run are published together in the `ps5-fedora-latest` r
 | Budgie | `fedora-budgie_edition.yaml` | `ps5-fedora-budgie_edition` | Budgie (Wayland labwc or Xorg) with SDDM autologin |
 | Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | CLI/SSH console with autologin + first-boot menu to install any Fedora desktop and switch to `graphical.target` |
 
-Older GNOME Desktop, Gaming, Dev and Test YAML files are kept as archives in
-`distros_test/fedora/`; they are not discovered or built by the workflow.
 
 ```bash
 ./build_image.sh --distro fedora --variant fedora-minimal_setup
@@ -188,9 +176,6 @@ One fixed release per distribution, updated by every CI run:
   date, volumes, SHA256) and any failed editions with a link to the run
 - old volumes that are no longer part of the build are removed; the 5 newest per-edition
   dated releases from the old scheme are not touched and can be deleted by hand
-- custom-kernel pre-releases (`ps5-<distro>-kernel-custom`) are published from the
-  `kernel` branch; the experimental pre-release (`ps5-fedora-exp`) is published from the
-  `experimental` branch
 
 ## Multi-distro Image
 
@@ -223,8 +208,6 @@ Output packages are written to `linux-bin/`. Install on a running PS5 Linux syst
 sudo dpkg -i linux-bin/linux-ps5_*.deb
 ```
 
-Custom kernels (with extra Docker/network options, side-by-side with `linux-ps5`) are
-built from the `kernel` branch; see `doc/docker_runtipi-setup_full.md`.
 
 ## PS5 Pro GPU Firmware
 
@@ -254,17 +237,12 @@ distros/
   ubuntu2604/                   # Ubuntu 26.04 (Resolute)
   proxmox/                      # Proxmox VE 8
   shared/                       # Kernel postinst hooks (single + multi)
-distros_test/fedora/            # Archived GNOME test editions (not built)
 boot/                           # cmdline.txt, vram.txt, kexec scripts
 tools/
   assemble_fedora_yaml.py       # Assembles distros/fedora-src -> distros/fedora
   edition_editor.py             # Graphical source editor + build comparison
-doc/                            # Bilingual documentation and branch guides
+doc/                            # Bilingual documentation
 work/                           # Build artifacts (auto-created)
 linux-bin/                      # Compiled kernel packages
 output/                         # Final .img files
 ```
-
-Branches: `main` (this branch, standard builds) · `kernel` (three custom kernels) ·
-`experimental` (Fedora GNOME + patched Linux 7.3.9). See
-[`doc/branches_en.md`](doc/branches_en.md) / [`doc/branches_fr.md`](doc/branches_fr.md).
