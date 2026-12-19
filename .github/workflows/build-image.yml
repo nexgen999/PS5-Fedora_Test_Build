@@ -508,15 +508,20 @@ jobs:
           # Les commandes « dnf install … --skip-unavailable » matchent
           # « unavailable » sans être des erreurs : on les écarte, sinon elles
           # noient le vrai message (limite de 10 annotations par étape).
-          diag=$(sed 's/\r$//' build.log 2>/dev/null \
+          kw=$(sed 's/\r$//' build.log 2>/dev/null \
             | grep -aE 'No match for argument|nothing provides|conflicting requests|Problem:|error:|Error:|ERROR|ERREUR|Failed|No space left|Traceback' \
             | grep -av -e '--skip-unavailable' \
             | grep -av -e '^= dnf install' \
-            | tail -n 6 || true)
-          # Les dernières lignes du log complètent la liste : l'erreur réelle
-          # n'a pas toujours un mot-clé reconnaissable (exit 1 silencieux).
-          diag=$(printf '%s\n%s\n' "$diag" \
-            "$(grep -av '^[[:space:]]*$' build.log 2>/dev/null | tail -n 3 || true)" \
+            | tail -n 3 || true)
+          # Les dernières lignes réelles du log passent en priorité : avec
+          # `set -eux`, la commande qui a échoué (même sans mot-clé d'erreur)
+          # est juste au-dessus de l'erreur de distrobuilder.
+          raw=$(sed 's/\r$//' build.log 2>/dev/null \
+            | grep -av '^[[:space:]]*$' \
+            | grep -av -e '^::group::' -e '^::endgroup::' -e '^::error::Build failed' \
+                       -e '^Cleaning up\.\.\.$' -e '^Done\.$' \
+            | tail -n 10 || true)
+          diag=$(printf '%s\n%s\n' "$kw" "$raw" \
             | awk 'NF && !seen[$0]++' | tail -n 9)
           [ -n "${diag//[[:space:]]/}" ] || diag=$(tail -n 9 build.log 2>/dev/null || true)
           while IFS= read -r line; do

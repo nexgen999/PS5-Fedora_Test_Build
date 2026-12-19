@@ -143,8 +143,15 @@ blocks:
     # Il s'installe A COTE de linux-ps5 et devient le noyau de demarrage.
     CUSTOM_RPM=/tmp/ps5-fedora-kernel-custom.rpm
     CUSTOM_URL="https://github.com/nexgen999/PS5-Fedora_Test_Build/releases/download/ps5-fedora-kernel-custom/ps5-fedora-kernel-custom.rpm"
-    curl -fsSL --retry 5 --retry-delay 3 -o "$CUSTOM_RPM" "$CUSTOM_URL"
-    rpm -ivh --nosignature --replacefiles "$CUSTOM_RPM"
+    if ! curl -fL --retry 5 --retry-delay 3 -o "$CUSTOM_RPM" "$CUSTOM_URL"; then
+        echo "ERREUR: telechargement du noyau custom impossible ($CUSTOM_URL)"
+        exit 1
+    fi
+    if ! rpm -ivh --nosignature --replacefiles "$CUSTOM_RPM"; then
+        echo "ERREUR: installation du paquet noyau custom impossible"
+        rm -f "$CUSTOM_RPM"
+        exit 1
+    fi
     rm -f "$CUSTOM_RPM"
     CUSTOM_KVER=""
     for d in /lib/modules/*-custom; do
@@ -157,9 +164,16 @@ blocks:
     echo "Noyau de demarrage : $KVER"
     depmod -a "$KVER" 2>/dev/null || true
     if [ ! -f "/boot/initrd.img-$KVER" ]; then
-        dracut --force --no-hostonly "/boot/initrd.img-$KVER" "$KVER"
+        if ! dracut --force --no-hostonly "/boot/initrd.img-$KVER" "$KVER"; then
+            echo "ERREUR: dracut a echoue pour $KVER"
+            exit 1
+        fi
     fi
-    /etc/kernel/postinst.d/zz-update-boot "$KVER" "/boot/vmlinuz-$KVER"
+    [ -s "/boot/initrd.img-$KVER" ] || { echo "ERREUR: /boot/initrd.img-$KVER absent ou vide"; exit 1; }
+    if ! /etc/kernel/postinst.d/zz-update-boot "$KVER" "/boot/vmlinuz-$KVER"; then
+        echo "ERREUR: copie du noyau custom ($KVER) vers /boot/efi impossible"
+        exit 1
+    fi
   server_menu: |-
     # --- Menu, commandes et accueil du serveur ---
     install -d /etc/ps5
