@@ -1,0 +1,43 @@
+# Fedora COSMIC.
+package_groups:
+- base
+- desktop
+image:
+  name: ps5-fedora-cosmic_edition
+  description: Fedora COSMIC (Wayland) desktop for PS5 - GNOME replaced by COSMIC, same base (codecs, printing, mobile, dev tools, PS5 tools)
+blocks:
+  desktop_install: |-
+    # --- COSMIC Desktop (remplace GNOME) ---
+    # Le groupe comps cosmic-desktop (cosmic-session/cosmic-settings) est
+    # fourni par l'environnement cosmic-desktop-environment depuis Fedora 41.
+    dnf install -y --allowerasing --skip-unavailable @cosmic-desktop-environment
+    dnf install -y --skip-unavailable cosmic-greeter cosmic-session cosmic-settings || true
+    dnf install -y --skip-unavailable xdg-desktop-portal-cosmic cosmic-player imv || true
+    command -v cosmic-session >/dev/null || { echo "ERREUR: cosmic-session absent, environnement COSMIC non installé"; exit 1; }
+  session_graphics: |-
+    # --- Session graphique (COSMIC, CUPS, Bluetooth) ---
+    enable_unit cups
+    if [ -e /usr/lib/systemd/system/cosmic-greeter.service ] || [ -e /lib/systemd/system/cosmic-greeter.service ]; then
+        systemctl enable cosmic-greeter.service
+    else
+        enable_unit greetd.service
+    fi
+    enable_unit bluetooth.service
+    systemctl set-default graphical.target
+  autologin: |-
+    # --- Autologin COSMIC greeter (greetd) ---
+    if [ -f /etc/greetd/cosmic-greeter.toml ]; then
+        if ! grep -q '^\[initial_session\]' /etc/greetd/cosmic-greeter.toml; then
+            cat >> /etc/greetd/cosmic-greeter.toml <<'EOF'
+
+    [initial_session]
+    command = "cosmic-session"
+    user = "ps5"
+    EOF
+        fi
+    else
+        echo "Attention: /etc/greetd/cosmic-greeter.toml absent, autologin ignoré"
+    fi
+
+    mkdir -p /home/ps5/.config
+    chown -R ps5:ps5 /home/ps5

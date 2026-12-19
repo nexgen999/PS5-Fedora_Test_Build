@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Éditeur graphique d'éditions PS5 Fedora.
 
-Lit la build de base `distros/fedora/image.yaml`, affiche ses paquets (groupés)
-et ses blocs de script (repérés par les commentaires `# --- Titre ---`), puis
-génère un YAML d'édition autonome dans `distros/fedora/`.
+Lit le socle commun `distros/fedora-src/common.yaml` et les éditions
+`distros/fedora-src/editions/*.yaml`, affiche les paquets et les blocs de script
+(repérés par les commentaires `# --- Titre ---`), puis écrit le fichier source
+de l'édition dans `distros/fedora-src/editions/`.
 
-Le YAML produit garde exactement le format de la base : `build_image.sh`,
-`entrypoint.sh` et le workflow n'ont rien de spécifique à faire, il suffit que
-le fichier existe pour qu'une nouvelle build soit prise en compte.
+Les YAML finaux de `distros/fedora/` ne sont pas modifiés directement : après
+l'enregistrement, `tools/assemble_fedora_yaml.py` les régénère (common.yaml +
+fichier de l'édition). Le workflow fait de même avant chaque build.
 
-Dépendances : tkinter (paquet `python3-tkinter`). PyYAML est optionnel : s'il
-est présent, le YAML généré est validé avant écriture.
+Dépendances : tkinter (paquet `python3-tkinter`). PyYAML est requis pour lire et
+écrire les sources de `distros/fedora-src/` (python3 -m pip install pyyaml).
 
 Lancement :
     python3 tools/edition_editor.py
@@ -19,10 +20,14 @@ Lancement :
 
 from __future__ import annotations
 
+import contextlib
 import copy
+import io
 import json
 import re
+import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -36,8 +41,19 @@ except Exception:  # pragma: no cover - dépend de l'installation système
     TK_AVAILABLE = False
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+# YAML générés (lecture du comparatif, repli sans PyYAML).
 DISTRO_DIR = REPO_ROOT / "distros" / "fedora"
 BASE_YAML = DISTRO_DIR / "image.yaml"
+# Sources modifiables par l'éditeur.
+SRC_DIR = REPO_ROOT / "distros" / "fedora-src"
+EDITIONS_DIR = SRC_DIR / "editions"
+COMMON_YAML = SRC_DIR / "common.yaml"
+BASE_SOURCE = EDITIONS_DIR / "image.yaml"
+ASSEMBLER = REPO_ROOT / "tools" / "assemble_fedora_yaml.py"
+SOURCE_HEADER = (
+    "# Édition Fedora PS5 (source modifiable dans distros/fedora-src/editions/).\n"
+    "# Le YAML final est assemblé par tools/assemble_fedora_yaml.py.\n"
+)
 
 SECTION_RE = re.compile(r"^([a-z_]+):\s*$")
 MARKER_RE = re.compile(r"^\s*# ---\s*(?P<title>.+?)\s*---\s*$")
@@ -378,6 +394,228 @@ def default_stem(name: str) -> str:
     stem = name[4:] if name.startswith("ps5-") else name
     stem = re.sub(r"[^A-Za-z0-9._-]+", "-", stem).strip("-._")
     return stem or "edition"
+
+
+# ---------------------------------------------------------------------------
+# Sources distros/fedora-src/ : lecture, assemblage, écriture
+# ---------------------------------------------------------------------------
+
+
+def load_assembler():
+    """Charge tools/assemble_fedora_yaml.py (None si PyYAML manque)."""
+    try:
+        import yaml  # noqa: F401
+    except Exception:
+        return None
+    tools_dir = str(Path(__file__).resolve().parent)
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    try:
+        import assemble_fedora_yaml as asm
+    except Exception:
+        return None
+    if getattr(asm, "yaml", None) is None:
+        return None
+    return asm
+
+
+def load_base_model() -> Model:
+    """Modèle de la base : distros/fedora-src/editions/image.yaml assemblé."""
+    asm = load_assembler()
+    if asm is not None and BASE_SOURCE.is_file():
+        common = asm.load_yaml(COMMON_YAML)
+        data, _ = asm.assemble_edition(BASE_SOURCE, common)
+        return parse_text(asm.dump_yaml(data), str(BASE_SOURCE))
+    return load_model(BASE_YAML)
+
+
+def load_source_data(path: Path) -> dict:
+    asm = load_assembler()
+    if asm is None:
+        raise ValueError(
+            "PyYAML est requis pour lire distros/fedora-src/ : python3 -m pip install pyyaml"
+        )
+    data = asm.load_yaml(path)
+    if not isinstance(data, dict) or "image" not in data or "packages" in data or "files" in data:
+        raise ValueError(
+            f"{path} n'est pas un fichier source de distros/fedora-src/editions/ "
+            "(choisis un fichier de ce dossier, pas un YAML généré de distros/fedora/)."
+        )
+    return data
+
+
+def assemble_source_text(path: Path) -> str:
+    """Assemble une source (common + édition) en YAML final, sans écrire."""
+    asm = load_assembler()
+    if asm is None:
+        raise ValueError(
+            "PyYAML est requis pour lire distros/fedora-src/ : python3 -m pip install pyyaml"
+        )
+    common = asm.load_yaml(COMMON_YAML)
+    data, _ = asm.assemble_edition(path, common)
+    return asm.dump_yaml(data)
+
+
+def validate_source_data(data: dict) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(data, dict):
+        return ["La source de l'édition n'est pas un dictionnaire."]
+    image = data.get("image") or {}
+    if not image.get("name"):
+        errors.append("image.name est vide.")
+    if not image.get("description"):
+        errors.append("image.description est vide.")
+    return errors
+
+
+def _source_extra_blocks(extras_texts: dict[str, list[str]]) -> tuple[str, str]:
+    blocks = extras_blocks(
+        extras_texts.get("depots", []),
+        extras_texts.get("packages", []),
+        extras_texts.get("flatpaks", []),
+        extras_texts.get("commands", []),
+        extras_texts.get("scripts", []),
+    )
+    post_chunks: list[str] = []
+    file_chunks: list[str] = []
+    for block in blocks:
+        lines = [f"# --- {block.title} ---"]
+        for line in block.lines:
+            lines.append(line[6:] if line.startswith("      ") else line.lstrip())
+        chunk = "\n".join(lines)
+        if block.title == EXTRA_SCRIPTS:
+            file_chunks.append(chunk)
+        else:
+            post_chunks.append(chunk)
+    return "\n\n".join(post_chunks), "\n\n".join(file_chunks)
+
+
+def build_source_data(
+    asm,
+    template_source: dict,
+    common_data: dict,
+    *,
+    name: str,
+    description: str,
+    selected_packages: list[str],
+    block_state: dict[tuple[str, str], bool],
+    extras_texts: dict[str, list[str]],
+) -> dict:
+    """Construit le petit YAML source d'une édition (distros/fedora-src).
+
+    Le fichier ne contient que ce qui est propre à l'édition :
+    - includes (ex. common_gnome_extra.yml), groupes de paquets communs ;
+    - packages_extra / packages_exclude pour le choix exact des paquets ;
+    - blocs désactivés (chaîne vide) ou propres à l'édition ;
+    - post_packages_extra / post_files_extra pour l'onglet « Ajouts ».
+    """
+    source = copy.deepcopy(template_source or {})
+    source.pop("packages_exclude", None)
+
+    source["image"] = {
+        "name": name,
+        "description": description,
+    }
+
+    includes = source.get("includes") or []
+    if isinstance(includes, str):
+        includes = [includes]
+    if includes:
+        source["includes"] = includes
+    else:
+        source.pop("includes", None)
+
+    groups = common_data.get("package_groups") or {}
+    chosen = source.get("package_groups") or common_data.get("default_package_groups") or list(groups)
+    group_packages: list[str] = []
+    for group in chosen:
+        group_packages.extend(groups.get(group) or [])
+
+    include_packages: list[str] = []
+    for include in includes:
+        include_path = SRC_DIR / include
+        if include_path.is_file():
+            include_packages.extend(asm.load_yaml(include_path).get("packages_extra") or [])
+
+    selected = list(dict.fromkeys(selected_packages))
+    selected_set = set(selected)
+    provided = set(group_packages) | set(include_packages)
+    packages_extra = [pkg for pkg in selected if pkg not in provided]
+    packages_exclude = [
+        pkg for pkg in dict.fromkeys(group_packages + include_packages) if pkg not in selected_set
+    ]
+    if packages_extra:
+        source["packages_extra"] = packages_extra
+    else:
+        source.pop("packages_extra", None)
+    if packages_exclude:
+        source["packages_exclude"] = packages_exclude
+    else:
+        source.pop("packages_exclude", None)
+
+    default_blocks: dict[str, str] = {}
+    default_blocks.update(common_data.get("blocks") or {})
+    for include in includes:
+        include_path = SRC_DIR / include
+        if include_path.is_file():
+            default_blocks.update(asm.load_yaml(include_path).get("blocks") or {})
+
+    blocks = dict(source.get("blocks") or {})
+    post_extra, file_extra = _source_extra_blocks(extras_texts)
+    if post_extra:
+        blocks["post_packages_extra"] = post_extra
+    else:
+        blocks.pop("post_packages_extra", None)
+    if file_extra:
+        blocks["post_files_extra"] = file_extra
+    else:
+        blocks.pop("post_files_extra", None)
+
+    merged_for_map = dict(default_blocks)
+    merged_for_map.update(blocks)
+    title_to_name: dict[str, str] = {}
+    for block_name, text in merged_for_map.items():
+        if not isinstance(text, str):
+            continue
+        for line in text.splitlines():
+            marker = MARKER_RE.match(line)
+            if marker:
+                title_to_name[marker.group("title")] = block_name
+
+    for (_trigger, title), enabled in block_state.items():
+        if title in EXTRA_TITLES:
+            continue
+        block_name = title_to_name.get(title)
+        if not block_name:
+            continue
+        if not enabled:
+            blocks[block_name] = ""
+        elif block_name in blocks and not str(blocks.get(block_name) or "").strip():
+            default = default_blocks.get(block_name) or ""
+            if str(default).strip():
+                blocks.pop(block_name, None)
+
+    if blocks:
+        source["blocks"] = blocks
+    else:
+        source.pop("blocks", None)
+
+    ordered: dict = {}
+    for key in (
+        "includes",
+        "package_groups",
+        "image",
+        "packages_extra",
+        "packages_exclude",
+        "blocks",
+        "actions",
+    ):
+        if key in source:
+            ordered[key] = source[key]
+    for key, value in source.items():
+        if key not in ordered:
+            ordered[key] = value
+    return ordered
 
 
 # ---------------------------------------------------------------------------
@@ -819,7 +1057,8 @@ if TK_AVAILABLE:
             self.geometry("1200x820")
             self.minsize(940, 620)
 
-            self.model = load_model(BASE_YAML)
+            self.model = load_base_model()
+            self.current_source_data: dict | None = None
             self.pkg_state: dict[str, bool] = {}
             self.block_state: dict[tuple[str, str], bool] = {}
             self.pkg_vars: dict[str, tk.BooleanVar] = {}
@@ -867,7 +1106,7 @@ if TK_AVAILABLE:
             name_entry.grid(row=0, column=1, sticky="ew", pady=4)
             self.name_var.trace_add("write", self._on_name_changed)
 
-            ttk.Label(top, text="Fichier YAML :").grid(row=0, column=2, sticky="w", padx=(12, 4))
+            ttk.Label(top, text="Fichier source :").grid(row=0, column=2, sticky="w", padx=(12, 4))
             ttk.Entry(top, textvariable=self.file_var).grid(row=0, column=3, sticky="ew", pady=4, padx=(0, 8))
 
             ttk.Label(top, text="Description :").grid(row=1, column=0, sticky="w", padx=(8, 4), pady=(0, 8))
@@ -943,10 +1182,9 @@ if TK_AVAILABLE:
             ttk.Label(
                 right,
                 text="Les blocs marqués [commun] sont toujours inclus (kernel, WiFi, "
-                "fan/boost, ps5_control, manager…). Pour qu'un script ajouté ici soit "
-                "sélectionnable, encadre-le dans image.yaml d'un commentaire "
-                "« # --- Titre --- ». Les lignes de post-unpack / post-update sont "
-                "toujours conservées.",
+                "fan/boost, ps5_control, manager…). Les blocs communs viennent de "
+                "distros/fedora-src/common.yaml ; le fichier enregistré est "
+                "distros/fedora-src/editions/<édition>.yaml.",
                 foreground="#555",
                 wraplength=420,
                 justify="left",
@@ -986,7 +1224,7 @@ if TK_AVAILABLE:
 
             ttk.Label(
                 frame,
-                text="Ajoute ici ce qui n'existe pas dans image.yaml. Ordre d'exécution : "
+                text="Ajoute ici ce qui n'existe pas dans le socle commun. Ordre d'exécution : "
                 "dépôts → paquets RPM → flatpaks → commandes (post-packages), puis scripts "
                 "(fin de post-files).",
                 foreground="#555",
@@ -1055,7 +1293,7 @@ if TK_AVAILABLE:
             self.status_var.set(f"Comparatif écrit : {shown}")
             messagebox.showinfo(
                 "Comparatif généré",
-                f"{shown} a été régénéré à partir des YAML de distros/fedora/.",
+                f"{shown} a été régénéré à partir des YAML générés de distros/fedora/.",
                 parent=self,
             )
 
@@ -1082,7 +1320,8 @@ if TK_AVAILABLE:
         # -- État ---------------------------------------------------------
 
         def _reset_to_base(self) -> None:
-            self.model = load_model(BASE_YAML)
+            self.model = load_base_model()
+            self.current_source_data = None
             self.raw_actions = None
             self.pkg_state = {name: True for name in self.model.all_package_names()}
             self.block_state = {
@@ -1096,7 +1335,7 @@ if TK_AVAILABLE:
             self._last_auto_file = "image.yaml"
             self._populate()
             self._set_extras({})
-            self.status_var.set(f"Base chargée : {BASE_YAML.name}")
+            self.status_var.set(f"Base chargée : {BASE_SOURCE.relative_to(REPO_ROOT)}")
 
         def _populate(self) -> None:
             for child in self.pkg_frame.winfo_children():
@@ -1265,6 +1504,70 @@ if TK_AVAILABLE:
                 actions_override=self.raw_actions,
             )
 
+        def _source_template(self) -> dict:
+            if self.current_source_data is not None:
+                return copy.deepcopy(self.current_source_data)
+            asm = load_assembler()
+            if asm is not None and BASE_SOURCE.is_file():
+                return asm.load_yaml(BASE_SOURCE) or {}
+            raise RuntimeError(
+                "PyYAML est requis pour écrire distros/fedora-src/ : python3 -m pip install pyyaml"
+            )
+
+        def _build_source_data(self) -> dict:
+            asm = load_assembler()
+            if asm is None:
+                raise RuntimeError(
+                    "PyYAML est requis pour écrire distros/fedora-src/ : python3 -m pip install pyyaml"
+                )
+            common = asm.load_yaml(COMMON_YAML)
+            return build_source_data(
+                asm,
+                self._source_template(),
+                common,
+                name=self.name_var.get().strip(),
+                description=self.desc_var.get().strip(),
+                selected_packages=[pkg for pkg, on in self.pkg_state.items() if on],
+                block_state=self.block_state,
+                extras_texts=self._collect_extras(),
+            )
+
+        def _source_text(self, source_data: dict) -> str:
+            asm = load_assembler()
+            if asm is None:
+                raise RuntimeError(
+                    "PyYAML est requis pour écrire distros/fedora-src/ : python3 -m pip install pyyaml"
+                )
+            return SOURCE_HEADER + asm.dump_yaml(source_data)
+
+        def _preflight_source(self, source_data: dict) -> list[str]:
+            """Assemble l'édition dans un fichier temporaire et valide YAML + bash."""
+            errors = validate_source_data(source_data)
+            if errors:
+                return errors
+            asm = load_assembler()
+            if asm is None:
+                return ["PyYAML est requis : python3 -m pip install pyyaml"]
+            common = asm.load_yaml(COMMON_YAML)
+            tmp_name: str | None = None
+            try:
+                text = self._source_text(source_data)
+                with tempfile.NamedTemporaryFile(
+                    "w", suffix=".yaml", delete=False, encoding="utf-8"
+                ) as handle:
+                    handle.write(text)
+                    tmp_name = handle.name
+                assembled, _ = asm.assemble_edition(Path(tmp_name), common)
+                buffer = io.StringIO()
+                with contextlib.redirect_stdout(buffer):
+                    errors = asm.validate(assembled, self.name_var.get().strip() or "edition")
+            except Exception as exc:
+                errors = [str(exc)]
+            finally:
+                if tmp_name:
+                    Path(tmp_name).unlink(missing_ok=True)
+            return errors
+
         def _target_path(self, ask_path: bool) -> Path | None:
             filename = self.file_var.get().strip() or default_stem(self.name_var.get().strip()) + ".yaml"
             if not filename.endswith(".yaml"):
@@ -1272,13 +1575,15 @@ if TK_AVAILABLE:
             if ask_path:
                 chosen = filedialog.asksaveasfilename(
                     parent=self,
-                    initialdir=str(DISTRO_DIR),
+                    initialdir=str(EDITIONS_DIR),
                     initialfile=filename,
                     defaultextension=".yaml",
-                    filetypes=[("YAML", "*.yaml")],
+                    filetypes=[("YAML source", "*.yaml")],
                 )
-                return Path(chosen) if chosen else None
-            return DISTRO_DIR / Path(filename).name
+                if not chosen:
+                    return None
+                return EDITIONS_DIR / Path(chosen).name
+            return EDITIONS_DIR / Path(filename).name
 
         def _save(self, ask_path: bool = False) -> None:
             name = self.name_var.get().strip()
@@ -1302,10 +1607,16 @@ if TK_AVAILABLE:
             if target is None:
                 return
 
-            text = self._build_text()
-            errors, _warnings = validate_edition_text(text)
+            try:
+                source_data = self._build_source_data()
+                source_text = self._source_text(source_data)
+            except Exception as exc:
+                messagebox.showerror("YAML source", str(exc), parent=self)
+                return
+
+            errors = self._preflight_source(source_data)
             if errors:
-                messagebox.showerror("YAML invalide", "\n".join(errors), parent=self)
+                messagebox.showerror("YAML source invalide", "\n".join(errors), parent=self)
                 return
 
             soft = self._soft_checks()
@@ -1321,31 +1632,61 @@ if TK_AVAILABLE:
                     return
             if target.name == "image.yaml" and not messagebox.askyesno(
                 "Attention",
-                "Tu vas écraser la build de base image.yaml. Continuer ?",
+                "Tu vas écraser la build de base (distros/fedora-src/editions/image.yaml). "
+                "Continuer ?",
                 parent=self,
             ):
                 return
 
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(text, encoding="utf-8")
+            target.write_text(source_text, encoding="utf-8")
+            self.current_source_data = source_data
             try:
                 shown = target.relative_to(REPO_ROOT)
             except ValueError:
                 shown = target
             self.file_var.set(target.name)
+            self._last_auto_file = target.name
             self.status_var.set(f"Enregistré : {shown}")
+
+            refresh_error = ""
             try:
-                difference = write_difference_file().relative_to(REPO_ROOT)
-                difference_text = f"\n\nComparatif mis à jour : {difference}"
-            except Exception:
-                difference_text = ""
-            messagebox.showinfo(
-                "Édition enregistrée",
-                f"{shown}\n\nLe workflow détecte automatiquement les YAML de "
-                "distros/fedora/ : cette édition sera buildée et releasée au prochain run."
-                + difference_text,
-                parent=self,
-            )
+                proc = subprocess.run(
+                    [sys.executable, str(ASSEMBLER), "--only", target.stem, "--validate", "--quiet"],
+                    cwd=str(REPO_ROOT),
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                if proc.returncode != 0:
+                    refresh_error = (proc.stderr or proc.stdout).strip()
+            except Exception as exc:
+                refresh_error = str(exc)
+
+            difference_text = ""
+            if not refresh_error:
+                try:
+                    difference = write_difference_file().relative_to(REPO_ROOT)
+                    difference_text = f"\n\nComparatif mis à jour : {difference}"
+                except Exception:
+                    difference_text = ""
+
+            if refresh_error:
+                messagebox.showwarning(
+                    "Édition enregistrée",
+                    f"{shown}\n\nLe YAML source est enregistré, mais la régénération de "
+                    f"distros/fedora/{target.stem}.yaml a échoué :\n{refresh_error}",
+                    parent=self,
+                )
+            else:
+                messagebox.showinfo(
+                    "Édition enregistrée",
+                    f"{shown}\n\nLe YAML final distros/fedora/{target.stem}.yaml a été "
+                    "régénéré. Le workflow refait cet assemblage avant le build : "
+                    "cette édition sera buildée et releasée au prochain run."
+                    + difference_text,
+                    parent=self,
+                )
 
         def _soft_checks(self) -> list[str]:
             problems: list[str] = []
@@ -1375,9 +1716,13 @@ if TK_AVAILABLE:
             return problems
 
         def _preview(self) -> None:
-            text = self._build_text()
+            try:
+                text = self._source_text(self._build_source_data())
+            except Exception as exc:
+                messagebox.showerror("Aperçu impossible", str(exc), parent=self)
+                return
             window = tk.Toplevel(self)
-            window.title("Aperçu du YAML généré")
+            window.title("Aperçu du YAML source (distros/fedora-src/editions/)")
             window.geometry("940x720")
             widget = tk.Text(window, wrap="none", font=self.mono_font)
             widget.insert("1.0", text)
@@ -1392,19 +1737,22 @@ if TK_AVAILABLE:
         def _load_file(self) -> None:
             chosen = filedialog.askopenfilename(
                 parent=self,
-                initialdir=str(DISTRO_DIR),
-                filetypes=[("YAML", "*.yaml"), ("Tous les fichiers", "*")],
+                initialdir=str(EDITIONS_DIR),
+                filetypes=[("YAML source", "*.yaml"), ("Tous les fichiers", "*")],
             )
             if not chosen:
                 return
             path = Path(chosen)
             try:
-                loaded = load_model(path)
+                source_data = load_source_data(path)
+                text = assemble_source_text(path)
+                loaded = parse_text(text, str(path))
             except Exception as exc:
                 messagebox.showerror("Lecture impossible", str(exc), parent=self)
                 return
 
-            self.model = load_model(BASE_YAML)
+            self.model = load_base_model()
+            self.current_source_data = source_data
 
             (
                 package_state,
@@ -1457,11 +1805,13 @@ if TK_AVAILABLE:
 
 def print_structure() -> int:
     try:
-        model = load_model(BASE_YAML)
+        model = load_base_model()
     except Exception as exc:
         print(f"Erreur : {exc}", file=sys.stderr)
         return 1
-    print(f"Base        : {BASE_YAML.relative_to(REPO_ROOT)}")
+    print(f"Base        : {BASE_SOURCE.relative_to(REPO_ROOT)}")
+    print(f"Sources     : {EDITIONS_DIR.relative_to(REPO_ROOT)}/ (écriture)")
+    print(f"Générés     : {DISTRO_DIR.relative_to(REPO_ROOT)}/ (lecture)")
     print(f"Image       : {get_image_field(model, 'name')}")
     print(f"Paquets     : {len(model.all_package_names())} en {len(model.groups)} groupes")
     for group in model.groups:

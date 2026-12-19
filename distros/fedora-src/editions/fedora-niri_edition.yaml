@@ -1,0 +1,33 @@
+# Fedora Niri.
+package_groups:
+- base
+- desktop
+image:
+  name: ps5-fedora-niri_edition
+  description: Fedora Niri (Wayland, scrollable tiling) desktop for PS5 - GNOME replaced by niri + Waybar, same base (codecs, printing, mobile, dev tools, PS5 tools)
+blocks:
+  desktop_install: |-
+    # --- Niri (Wayland, scrollable tiling) à la place de GNOME ---
+    # niri fournit niri-session et sa session Wayland (niri.desktop) ;
+    # le reste de l'outillage est ajouté en best-effort.
+    dnf install -y --allowerasing --skip-unavailable niri
+    dnf install -y --skip-unavailable waybar foot fuzzel mako swaybg swayidle swaylock grim slurp xdg-desktop-portal-gtk xdg-desktop-portal-wlr xwayland-satellite brightnessctl playerctl sddm sddm-wayland-sway xorg-x11-server-Xorg || true
+    command -v niri >/dev/null || { echo "ERREUR: niri absent"; exit 1; }
+  session_graphics: |-
+    # --- Session graphique (Niri Wayland, CUPS, Bluetooth) ---
+    enable_unit cups
+    enable_unit sddm
+    enable_unit bluetooth.service
+    systemctl set-default graphical.target
+  autologin: |-
+    # --- Autologin SDDM (Niri) ---
+    mkdir -p /etc/sddm.conf.d
+    cat > /etc/sddm.conf.d/autologin.conf <<'EOF'
+    [Autologin]
+    User=ps5
+    Session=niri
+    Relogin=true
+    EOF
+
+    mkdir -p /home/ps5/.config
+    chown -R ps5:ps5 /home/ps5
