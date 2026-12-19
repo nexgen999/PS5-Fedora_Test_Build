@@ -39,7 +39,6 @@ RUN test -x /usr/local/bin/distrobuilder && skopeo --version && umoci --version
 WORKDIR /build
 
 COPY docker/image-builder/entrypoint.sh /entrypoint.sh
-COPY docker/image-builder/entrypoint-multi.sh /entrypoint-multi.sh
-RUN chmod +x /entrypoint.sh /entrypoint-multi.sh
+RUN chmod +x /entrypoint.sh
 
 ENTRYPOINT ["/entrypoint.sh"]

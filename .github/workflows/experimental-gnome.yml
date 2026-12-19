@@ -14,6 +14,8 @@ on:
     paths:
       - 'kernel-experimental/**'
       - 'distros/fedora-exp/**'
+      - 'distros/shared/zz-update-boot'
+      - 'boot/**'
       - 'build_image.sh'
       - 'docker/kernel-builder/**'
       - 'docker/kernel-builder-rpm/**'

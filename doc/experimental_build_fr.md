@@ -19,14 +19,14 @@ Document de référence de l'édition **expérimentale** du dépôt.
 | Élément | Build normale (ex. `fedora-workstation_gnome_edition`) | Build expérimentale (`fedora-exp`) |
 |---|---|---|
 | Image produite | `ps5-fedora-workstation_gnome_edition.img` | `ps5-fedora-gnome-experimental.img` |
-| Distribution de base | Fedora 45 Workstation GNOME (comps `@workstation-product-environment`) | même base et mêmes scripts, 194 paquets contre 199 sur `main` |
+| Distribution de base | Fedora 45 Workstation GNOME (comps `@workstation-product-environment`) | même base, 194 paquets, YAML autonome |
 | Version du noyau | Linux **7.3.3** | Linux **7.3.9** |
 | Patchs PS5 | `ps5-linux-patches` officiel, tag `kernel-7.3.3-faffc7a` (`linux.patch` seul) | patch **rmux** (`ps5-linux-patches-rmux`, commit `8de2aff`) + les **30 patchs** de `ps5-bazzite-deck` (commit `e8cd0a4`) |
 | Paquet noyau | `linux-ps5-7.3.3-1.x86_64.rpm` | `linux-ps5-experimental-7.3.9-1.x86_64.rpm` |
 | Dossier de travail | `work/linux`, `work/ps5-linux-patches` | `work/linux-experimental`, `work/ps5-linux-patches-experimental`, `work/ps5-bazzite-deck` |
 | Dossier de sortie | `linux-bin/` | `linux-bin-experimental/` |
 | Options noyau en plus | aucune | `kernel-experimental/netfilter.config` + `kernel-experimental/experimental.config` |
-| Pilote Wi-Fi IW620 | `ps5-linux-mwifiex` branche `main` (commit courant), 11 patchs, `ps_mode=2` | pilote épinglé `1ce8d66`, 15 patchs (dont `rest-resume` et 3 patchs Bazzite), `ps_mode=0` |
+| Pilote Wi-Fi IW620 | `ps5-linux-mwifiex` (branche amont `main`, commit courant), 11 patchs, `ps_mode=2` | pilote épinglé `1ce8d66`, 15 patchs (dont `rest-resume` et 3 patchs Bazzite), `ps_mode=0` |
 | Ligne de commande noyau | `boot/cmdline.txt` | `distros/fedora-exp/cmdline.txt` (calquée sur Bazzite, voir §7) |
 | Mise en veille système | `CONFIG_SUSPEND` désactivé dans le noyau, services `no-sleep` | `CONFIG_SUSPEND=y` (patchs s2idle présents), mais l'image garde `ps5-no-sleep` actif |
 | Serveur Samba / réseau | modules de base | iptables legacy, ipset, macvlan, VLAN, tc/netem, nftables en plus, NetBIOS conntrack |
@@ -35,10 +35,7 @@ Document de référence de l'édition **expérimentale** du dépôt.
 **Ce qui ne change pas** : l'image reprend les réglages, comptes (`ps5/ps5`),
 autologin, zram, services PS5 (`ps5fan`, `ps5boost`, `ps5-iw620`, `ps5-no-sleep`),
 PS5 Fedora Manager, PS5 Hardware Control, Steam, codecs RPM Fusion, Flathub, etc.
-Le YAML `distros/fedora-exp/image.yaml` est autonome (il n'est pas généré depuis
-`distros/fedora-src/`) et liste 194 paquets ; l'édition Workstation GNOME de `main`
-en liste 199, avec 5 extras du socle commun en plus (`dconf`, `unzip`, `gnome-menus`,
-`gnome-shell-extension-appindicator`, `libgtop2`).
+Le YAML `distros/fedora-exp/image.yaml` est autonome et liste 194 paquets.
 
 ---
 
@@ -191,8 +188,8 @@ Compilé à part contre le noyau expérimental et installé dans
 Le noyau expérimental combine trois couches de configuration :
 
 1. `.config` de rmux (`shitshow`) pour Linux 7.3.9 ;
-2. `kernel-experimental/netfilter.config` (réseau, firewall, Samba, Docker/VLAN) — les
-   options réseau de la branche `kernel`, sans la ligne `CONFIG_LOCALVERSION="-custom"` ;
+2. `kernel-experimental/netfilter.config` (réseau, firewall, Samba, Docker/VLAN), sans
+   la ligne `CONFIG_LOCALVERSION="-custom"` ;
 3. `kernel-experimental/experimental.config` (USB, RAM, Bluetooth, drivers, etc.).
 
 Le constructeur applique ces options avant `make olddefconfig`, puis **vérifie** chaque option
@@ -228,7 +225,7 @@ Options facultatives non compilées si leurs dépendances manquent (avertissemen
 
 ### 5.2 Options réseau / firewall / Samba (fichier `kernel-experimental/netfilter.config`)
 
-Options réseau reprises du noyau custom de la branche `kernel` (Docker, Runtipi, VLAN, firewall) :
+Options réseau et firewall de `kernel-experimental/netfilter.config` (Docker, Runtipi, VLAN, firewall) :
 
 - **iptables legacy complet** : `NETFILTER_XTABLES_LEGACY=y`, `IP_NF_IPTABLES_LEGACY=m`,
   `IP6_NF_IPTABLES_LEGACY=m` et les tables `filter`, `nat`, `mangle`, `raw` en IPv4 et IPv6 ;

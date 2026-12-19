@@ -20,8 +20,8 @@ Ce que contient le noyau expérimental (`linux-ps5-experimental`) :
   - drivers Bluetooth en plus (UART, Intel, Broadcom, Realtek, Qualcomm,
     Atheros, MediaTek, virtio...) ;
   - manettes/volants Logitech, ACPI EC/batterie, media PCI/tw68 ;
-- **et** les options reseau/firewall de `kernel-experimental/netfilter.config`
-  (reprises de la branche `kernel`) : iptables legacy,
+- **et** les options reseau/firewall de `kernel-experimental/netfilter.config` :
+  iptables legacy,
   ipset, macvlan, VLAN, tc/netem, nftables en plus, Samba/firewall
   (`CONFIG_NF_CONNTRACK_NETBIOS_NS=m`).
 - pilote Wi-Fi IW620 épinglé (`1ce8d66`) avec les patchs Bazzite en plus
