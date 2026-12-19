@@ -4,10 +4,8 @@ Guide de A à Z, testé sur une PS5 qui démarre avec le noyau **`7.3.3-custom`*
 installation de Docker, de Runtipi, du domaine local et du certificat, puis les
 commandes du quotidien et le dépannage.
 
-- Noyau et options requis : `kernel-custom/netfilter.config` et workflow `kernel-custom.yml` sur la branche **`kernel`** (voir [`branches_fr.md`](branches_fr.md))
-- Dépannage général de la PS5 : [`troubleshooting_fr.md`](troubleshooting_fr.md)
-- Catalogue des builds : [`editions_fr.md`](editions_fr.md)
-- Index de la documentation : [`README.md`](README.md)
+- Noyau et options requis : `kernel-custom/netfilter.config` et workflow `kernel-custom.yml` (voir [`../kernel-custom/README.md`](../kernel-custom/README.md))
+- Sommaire de la documentation : [`README.md`](README.md)
 - English version: [`docker_runtipi-setup_full_en.md`](docker_runtipi-setup_full_en.md)
 
 ## Pourquoi un noyau spécial
@@ -30,8 +28,7 @@ https://github.com/nexgen999/PS5-Fedora_Test_Build/releases/download/ps5-fedora-
 
 La branche `kernel` du dépôt publie trois noyaux custom, un par distribution, avec les
 mêmes options : `ps5-fedora-kernel-custom.rpm`, `ps5-ubuntu2604-kernel-custom.deb` et
-`ps5-proxmox-kernel-custom.deb`. Prends celui de ton image. La branche `main` ne construit
-que les images standard avec le noyau officiel.
+`ps5-proxmox-kernel-custom.deb`. Prends celui de ton image. Les images standard gardent le noyau officiel.
 
 Puis, sur la PS5 :
 

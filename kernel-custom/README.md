@@ -22,4 +22,4 @@ Ils s'installent à côté de `linux-ps5` et sauvegardent le noyau de démarrage
   dans le `.config` compilé et le paquet est nommé `linux-ps5-custom`.
 
 Guide d'installation Docker + Runtipi : `doc/docker_runtipi-setup_full.md`.
-Vue des branches : `doc/branches_fr.md` / `doc/branches_en.md`.
+Présentation de la branche et build local : `README.md`.

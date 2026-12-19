@@ -4,9 +4,7 @@ A to Z guide, tested on a PS5 that boots with the **`7.3.3-custom`** kernel: Doc
 install, Runtipi install, local domain and certificate, then the everyday commands and
 troubleshooting.
 
-- Required kernel and options: `kernel-custom/netfilter.config` and the `kernel-custom.yml` workflow on the **`kernel`** branch (see [`branches_en.md`](branches_en.md))
-- PS5 troubleshooting: [`troubleshooting_en.md`](troubleshooting_en.md)
-- Build catalogue: [`editions_en.md`](editions_en.md)
+- Required kernel and options: `kernel-custom/netfilter.config` and the `kernel-custom.yml` workflow (see [`../kernel-custom/README.md`](../kernel-custom/README.md))
 - Documentation index: [`README.md`](README.md)
 - French version: [`docker_runtipi-setup_full.md`](docker_runtipi-setup_full.md)
 
@@ -30,8 +28,7 @@ https://github.com/nexgen999/PS5-Fedora_Test_Build/releases/download/ps5-fedora-
 
 The repository's `kernel` branch publishes three custom kernels, one per distribution,
 with the same options: `ps5-fedora-kernel-custom.rpm`, `ps5-ubuntu2604-kernel-custom.deb`
-and `ps5-proxmox-kernel-custom.deb`. Take the one that matches your image. The `main`
-branch only builds the standard images with the official kernel.
+and `ps5-proxmox-kernel-custom.deb`. Take the one that matches your image. Standard images keep the official kernel.
 
 Then, on the PS5:
 
