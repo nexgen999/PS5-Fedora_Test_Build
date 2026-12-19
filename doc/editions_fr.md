@@ -27,6 +27,7 @@ l'image et des archives vient de `image.name`.
 | Cinnamon | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` | 148 | Cinnamon (X11) | LightDM + autologin |
 | Budgie | `fedora-budgie_edition.yaml` | `ps5-fedora-budgie_edition` | 148 | Budgie (Wayland labwc, Xorg dispo) | SDDM + autologin |
 | Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 72 | aucune au départ (CLI + menu d'installation) | console (autologin) / SSH |
+| Serveur | `fedora-server_setup.yaml` | `ps5-fedora-server_setup` | 69 | aucune (serveur console + SSH) | console (autologin) / SSH |
 
 Le nombre de paquets est celui **listé dans le YAML final** (ce que voit
 [`build.difference.md`](../build.difference.md)) ; il inclut les paquets du socle commun
@@ -68,7 +69,7 @@ Tout ce qui suit est présent dans **chaque** image Fedora, quelle que soit l'é
   `sudo ps5-no-sleep` (relancée à chaque login pour l'écran) coupe aussi l'extinction
   automatique de l'écran (GNOME, Cinnamon, Budgie, KDE Plasma).
 
-Commun à toutes **sauf `minimal_setup`** :
+Commun à toutes **sauf `minimal_setup` et `server_setup`** :
 
 - RPM Fusion free + nonfree et les codecs (`ffmpeg`, `gstreamer1-plugins-bad-freeworld`,
   `gstreamer1-plugins-ugly`), dépôts Flatpak **Flathub** et **Flatpark**, Balena Etcher,
@@ -222,6 +223,35 @@ sudo ps5-desktop-setup --install workstation-product-environment
 sudo reboot
 ```
 
+## Serveur — `fedora-server_setup.yaml` → 69 paquets
+
+Image serveur sans bureau (console `ps5` + SSH), prévue pour Runtipi ou Cosmos Cloud.
+Elle reprend le socle de Minimal sans la pile Xorg : console sur `ttyTitania0` (autologin
+`ps5`, `Ctrl+Alt+F2`), NetworkManager + DHCP automatique au boot (`ps5-network-setup`,
+journal `/var/log/ps5-network.log`), `nmtui`, chrony, SSH, **noyau PS5 custom** (options
+Docker/réseau de la branche `kernel`, téléchargé depuis la pré-release à tag fixe
+`ps5-fedora-kernel-custom`), fan/boost ON, WiFi interne, zram, grow-rootfs, SELinux
+désactivé et mise en veille désactivée. Côté graphique elle ne garde que Mesa/Vulkan/VA-API
+(`mesa-dri-drivers`, `mesa-libEGL`, `mesa-libGL`, `mesa-vulkan-drivers`,
+`mesa-va-drivers`, `vulkan-tools`, `libva`, `libva-utils`, `mesa-libgbm`) pour le
+transcodage matériel, sans serveur Xorg. Docker (`docker-ce`) et le plugin Compose sont
+préinstallés depuis le dépôt officiel ; le service `docker` est activé et `ps5` est
+ajouté au groupe `docker`.
+
+Au premier login, le menu `ps5-server-setup` (whiptail, repli en menu texte) propose :
+installer **Runtipi** (script officiel `https://setup.runtipi.io`, dans `/root/runtipi`)
+ou **Cosmos Cloud** (script officiel `https://cosmos-cloud.io/get.sh`, service
+`CosmosCloud`) — les deux utilisent les ports 80/443, donc le menu prévient si l'autre
+application est déjà installée. Il gère aussi le réseau (état, IP fixe, retour en DHCP,
+`nmtui`), la mise à jour Fedora (`dnf upgrade --refresh`, sans redémarrage automatique),
+l'état du serveur, les journaux, la sauvegarde (`/var/backups/ps5`), le redémarrage et
+l'extinction.
+
+Commandes préinstallées : `sudo ps5-net` (état, IP fixe, retour en DHCP), `sudo ps5-update`,
+`ps5-status`, `ps5-logs [service]`, `sudo ps5-backup` et `sudo ps5-server-setup` (menu,
+relancé au premier login ; `--reset` le réaffiche). Le Wi-Fi se configure avec `nmtui` ou
+`sudo nmcli device wifi connect <SSID>`.
+
 ## Choisir en une ligne
 
 | Besoin | Édition |
@@ -231,7 +261,8 @@ sudo reboot
 | Bureau Wayland non-GNOME | KDE, COSMIC, Sway, Niri ou Miracle WM |
 | Bureau X11 classique | Cinnamon |
 | Bureau Budgie (Wayland sous labwc) | Budgie |
-| Serveur / console, ou base à transformer en bureau | Minimal |
+| Serveur web (Runtipi ou Cosmos Cloud), console/SSH | Serveur |
+| Console seule, ou base à transformer en bureau | Minimal |
 
 ## Construire une édition
 

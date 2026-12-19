@@ -119,11 +119,14 @@ editions built by one CI run are published together in the `ps5-fedora-latest` r
 | Cinnamon | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` | Cinnamon (X11) with LightDM autologin |
 | Budgie | `fedora-budgie_edition.yaml` | `ps5-fedora-budgie_edition` | Budgie (Wayland labwc or Xorg) with SDDM autologin |
 | Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | CLI/SSH console with autologin + first-boot menu to install any Fedora desktop and switch to `graphical.target` |
+| Server | `fedora-server_setup.yaml` | `ps5-fedora-server_setup` | Console/SSH server, no desktop: Docker, custom PS5 kernel (netfilter/Docker), DHCP + static IP menu, install Runtipi or Cosmos Cloud, Fedora updates and maintenance commands |
 
 
 ```bash
 ./build_image.sh --distro fedora --variant fedora-minimal_setup
 # -> output/ps5-fedora-minimal_setup.img
+./build_image.sh --distro fedora --variant fedora-server_setup
+# -> output/ps5-fedora-server_setup.img
 ```
 
 ### Adding a new edition
