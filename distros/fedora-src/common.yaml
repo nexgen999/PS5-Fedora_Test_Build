@@ -411,6 +411,10 @@ blocks:
     fi
 
     exit 0
+  # Fin du script ps5-no-sleep ouvert par no_sleep (complété par x11_xwayland,
+  # gsettings et kde_powerdevil pour les editions avec bureau). A inclure apres
+  # ces blocs, ou juste apres no_sleep pour une edition sans bureau.
+  no_sleep_end: |-
     SCRIPT
     chmod 0755 /usr/local/sbin/ps5-no-sleep
     # Sur certaines distributions /usr/local/bin est le même dossier que
@@ -622,6 +626,8 @@ actions:
     {{gsettings}}
 
     {{kde_powerdevil}}
+
+    {{no_sleep_end}}
 
     {{decky}}
 

@@ -446,6 +446,7 @@ actions:
     fi
 
     exit 0
+
     SCRIPT
     chmod 0755 /usr/local/sbin/ps5-no-sleep
     # Sur certaines distributions /usr/local/bin est le même dossier que

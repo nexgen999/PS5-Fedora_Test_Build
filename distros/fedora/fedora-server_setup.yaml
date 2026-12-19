@@ -1047,6 +1047,24 @@ actions:
         fi
     fi
 
+    SCRIPT
+    chmod 0755 /usr/local/sbin/ps5-no-sleep
+    # Sur certaines distributions /usr/local/bin est le même dossier que
+    # /usr/local/sbin : le lien est alors inutile (ln refuserait) sans que
+    # la commande cesse d'être dans le PATH.
+    ln -sf /usr/local/sbin/ps5-no-sleep /usr/local/bin/ps5-no-sleep 2>/dev/null || true
+    install -d /etc/xdg/autostart
+    cat > /etc/xdg/autostart/ps5-no-sleep.desktop <<'EOF'
+    [Desktop Entry]
+    Type=Application
+    Name=PS5 : pas de mise en veille
+    Comment=Désactive la mise en veille de l'écran et du système
+    Exec=/usr/local/bin/ps5-no-sleep --session
+    Terminal=false
+    NoDisplay=true
+    X-GNOME-Autostart-enabled=true
+    EOF
+
     # --- Service systemd automatique pour Fan ON et Boost ON ---
     cat > /etc/systemd/system/ps5fan.service <<'EOF'
     [Unit]

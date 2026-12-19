@@ -70,6 +70,8 @@ actions:
 
     {{kde_powerdevil}}
 
+    {{no_sleep_end}}
+
     {{fan_boost}}
 
     {{custom_kernel_rpm}}
