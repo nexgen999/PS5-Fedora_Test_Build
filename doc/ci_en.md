@@ -13,9 +13,12 @@ to read a red run.
 
 | Trigger | File | Effect |
 |---|---|---|
-| Push to `main` | `.github/workflows/trigger-builds.yml` (workflow `deploy`) | runs `build-image.yml`, unless the commit only touches `tools/**`, `**.md`, `.gitignore` |
+| Push to `main` | `.github/workflows/trigger-builds.yml` (workflow `deploy`) | runs `build-image.yml`, unless the commit only touches `tools/**`, `doc/**`, `**.md`, `.gitignore` or maintenance workflows |
+| Push to `main`, `kernel`, `experimental` / PR to `main` | `.github/workflows/sync-check.yml` | checks `distros/fedora-src/` and `distros/fedora/` are in sync (`assemble_fedora_yaml.py --check --validate`) and `build_image.sh` passes `bash -n` |
 | Manual run | Actions → **deploy** or **Build Image** → *Run workflow* | form with checkboxes (see below) |
 | Pull request labelled `run-ci` | `trigger-builds.yml` | builds the PR without publishing a release |
+| Push to `kernel` | `kernel-custom.yml` (`kernel` branch only) | rebuilds custom kernels when their inputs changed |
+| Push to `experimental` | `experimental-gnome.yml` (`experimental` branch only) | builds the experimental image and its 7.3.9 kernel |
 
 ### Manual run form
 
@@ -41,8 +44,8 @@ editions ──► kernel ──► build (matrix) ──► publish ──► r
 
 | Job | Role | Details |
 |---|---|---|
-| `editions` | discovers `distros/fedora/*.yaml` and applies the form selection | outputs the JSON matrix used by `build` and `release` |
-| `kernel` | compiles the kernel **once** per run | writes the `.rpm` to `kernel-pkg/`, uploads the `kernel-rpm` artifact, feeds the cache |
+| `editions` | assembles `distros/fedora-src/`, discovers `distros/fedora/*.yaml` and applies the form selection | outputs the JSON matrix used by `build` and `release` |
+| `kernel` | compiles the kernel **once** per run | writes the `.rpm` or `.deb` to `kernel-pkg/`, uploads the `kernel-pkg-<distro>` artifact, feeds the cache |
 | `build` | one matrix entry per edition | downloads the `.rpm`, runs `build_image.sh`, verifies the image, splits it into 7z volumes, uploads artifacts |
 | `publish` | creates **one** dated release for the whole run | reads only the small `meta-*` artifacts: edition table, per-image notes, failed-edition list |
 | `release` | one matrix entry per edition | downloads its edition's volumes and adds them to the shared release (`gh release upload`) |
@@ -105,48 +108,44 @@ Volumes are 1.5 GiB to stay under GitHub's 2 GiB per-file limit.
 
 ## Releases
 
-**One release per build**, not one per edition, so the Releases page stays readable.
+**One fixed release per distribution**, updated by every build, so the Releases page stays
+readable and download links never change.
 
-- Tag: `ps5-<distro>-images-YYYY.MM.DD-HHMMSS` in UTC, e.g.
-  `ps5-fedora-images-2026.11.24-020015`. Nothing is overwritten: each run creates its own.
-- Assets: the 7z volumes of **every** edition built (`ps5-fedora.img.7z.001`,
-  `ps5-fedora-kde_edition.img.7z.001`, …). Image names are unique per edition, so no
-  volume overwrites another.
-- The body holds a table (edition, image, volume count), then one section per image: YAML
-  description, kernel version, patches commit link, build date, volume list and SHA256
-  checksums. Editions that failed are listed with a link to the run.
-- `publish` creates the release empty; the `release` jobs then add their volumes in
-  parallel (`gh release upload --clobber`), so the release fills up during the run.
-- **Latest** badge: always the newest run's release (`--latest`).
-- `KEEP_RELEASES: '5'`: only the 5 newest dated releases are kept; older ones are deleted
-  (release + tag).
-- Releases from the old per-edition scheme (`<image.name>-YYYY.MM.DD-HHMM`) are not touched
-  by pruning: delete them by hand once the new releases are verified.
+- Tag: `ps5-<distro>-latest` (`ps5-fedora-latest`, `ps5-ubuntu2604-latest`,
+  `ps5-proxmox-latest`). The body and volumes are replaced on each run.
+- Assets: the 7z volumes of **every** edition built in the run
+  (`ps5-fedora.img.7z.001`, `ps5-fedora-kde_edition.img.7z.001`, …). Old volumes that are
+  no longer part of the build are removed.
+- The body holds a table (edition, desktop, build, size, volumes), then one section per
+  image: YAML description, kernel version, patches commit link, build date, volume list
+  and SHA256 checksums. Editions that failed are listed with a link to the run.
+- `publish` updates the release; the `release` jobs then add their volumes in parallel
+  (`gh release upload --clobber`), so the release fills up during the run.
+- `release-prune` deletes old dated releases from the
+  `ps5-<distro>-images-YYYY.MM.DD-HHMMSS` scheme. Releases from the old per-edition scheme
+  (`<image.name>-YYYY.MM.DD-HHMM`) are not touched: delete them by hand once verified.
 - Extracting an archive needs **every** volume, then the `.001`:
 
 ```bash
 7z x ps5-fedora-kde_edition.img.7z.001
 ```
 
-## Custom kernels
+## Custom kernels and experimental build (other branches)
 
-`kernel-custom.yml` publishes one kernel per distribution, with the Docker and network
-options from [`../kernel-custom/netfilter.config`](../kernel-custom/netfilter.config):
+`main` only contains the standard images and the official PS5 kernel. The two specialised
+workflows live on their dedicated branches (see [`branches_en.md`](branches_en.md)):
 
-| Release (pre-release, fixed tag) | Asset |
-|---|---|
-| `ps5-fedora-kernel-custom` | `ps5-fedora-kernel-custom.rpm` |
-| `ps5-ubuntu2604-kernel-custom` | `ps5-ubuntu2604-kernel-custom.deb` |
-| `ps5-proxmox-kernel-custom` | `ps5-proxmox-kernel-custom.deb` |
+- **`kernel`**: `kernel-custom.yml` publishes the three custom kernels (Docker/network
+  options from `kernel-custom/netfilter.config`) in the
+  `ps5-fedora-kernel-custom`, `ps5-ubuntu2604-kernel-custom` and
+  `ps5-proxmox-kernel-custom` pre-releases. `kernel-custom/plan.sh` compares the
+  fingerprint of the inputs (config, PS5 patches commit, recipes) with the one published
+  in the release (`BUILD_INFO` asset): nothing is rebuilt when everything is current.
+- **`experimental`**: `experimental-gnome.yml` builds the Fedora GNOME image with
+  Linux 7.3.9 and its patches, published to the `ps5-fedora-exp` pre-release.
 
-- `trigger-builds.yml` calls this workflow on every image build; it also runs on its own
-  when `kernel-custom/**` or a packaging recipe changes.
-- `kernel-custom/plan.sh` compares the fingerprint of the inputs (config, PS5 patches
-  commit, recipes) with the one published in the release (`BUILD_INFO` asset). Nothing is
-  recompiled when everything is current; a manual run with `force` overrides it.
-- The fixed tags never move: a download link stays valid. They are pre-releases, so the
-  *Latest* badge stays on the image release.
-- Release pruning never touches them: its filter requires `-images-` plus a date.
+These releases use fixed tags and are pre-releases: the *Latest* badge stays on `main`
+image releases. `main` release pruning never touches them.
 
 ## Permissions and secrets
 
@@ -162,7 +161,8 @@ options from [`../kernel-custom/netfilter.config`](../kernel-custom/netfilter.co
 | Rebuild an edition with no checkbox | *Run workflow* → `variant: fedora-my_new_yaml` |
 | Rebuild everything | *Run workflow* with "build everything" ticked (default), or push a commit touching `distros/**` |
 | Skip one edition in a full run | "build everything" ticked + `skip_editions: fedora-test_build` |
-| Add an edition | create `distros/fedora/<name>.yaml` and push: discovery, build and publication in the run's release are automatic (add a checkbox to select it by hand) |
+| Add an edition | create `distros/fedora-src/editions/<name>.yaml`, regenerate `distros/fedora/<name>.yaml` with `python3 tools/assemble_fedora_yaml.py --validate`, then push: discovery, build and publication are automatic (add a checkbox to select it by hand) |
+| Check YAML sync | `python3 tools/assemble_fedora_yaml.py --check --validate` (or the `Sync check` workflow) |
 | Rename an image | change `image.name`: new archive names and assets (old releases stay) |
 | Cancel a run | *Cancel*: running jobs are interrupted, the release only contains volumes already uploaded |
 | Follow a run | *Summary* tab: selected editions, one summary per failed edition, artifact links |

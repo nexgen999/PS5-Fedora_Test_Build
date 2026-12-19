@@ -1,0 +1,40 @@
+name: Sync check
+
+# Vérifie que les YAML finaux de distros/fedora/ correspondent exactement aux
+# sources de distros/fedora-src/ (common.yaml + editions/*.yaml), et que tous
+# les scripts bash générés restent valides. Utile sur main, kernel et
+# experimental : les trois branches partagent le même socle Fedora.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, kernel, experimental]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  fedora-yaml:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install PyYAML if needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! python3 -c 'import yaml' 2>/dev/null; then
+            python3 -m pip install --quiet --user pyyaml \
+              || python3 -m pip install --quiet --break-system-packages pyyaml
+          fi
+
+      - name: Check Fedora YAML are in sync with sources
+        shell: bash
+        run: python3 tools/assemble_fedora_yaml.py --check --validate
+
+      - name: Check shell syntax
+        shell: bash
+        run: bash -n build_image.sh

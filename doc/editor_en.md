@@ -1,12 +1,13 @@
 # The edition editor — `tools/edition_editor.py`
 
-A Python/Tkinter tool that starts from the reference build `distros/fedora/image.yaml`
-and writes a self-contained edition YAML into `distros/fedora/`. You tick the packages
-and script blocks to keep, optionally add repositories, RPM packages, Flatpaks,
-commands and free-form scripts, then save. The generated file keeps the exact format
-of the base build, so `build_image.sh`, `entrypoint.sh` and the GitHub workflow need
-no changes — the file simply has to exist for a new build, its archives and its
-release to be produced.
+A Python/Tkinter tool that starts from the shared source `distros/fedora-src/common.yaml`
+and the base `distros/fedora-src/editions/image.yaml`. You tick the packages and script
+blocks to keep, optionally add repositories, RPM packages, Flatpaks, commands and
+free-form scripts, then save. The tool writes the edition source into
+`distros/fedora-src/editions/` and regenerates the final YAML
+`distros/fedora/<edition>.yaml` with `tools/assemble_fedora_yaml.py`. The workflow also
+assembles the sources before each build, so the edition simply has to exist to get a
+new build, its archives and its release.
 
 - Builder documentation: [`builder_en.md`](builder_en.md)
 - Version française : [`editor_fr.md`](editor_fr.md)
@@ -29,14 +30,24 @@ python3 tools/edition_editor.py --difference  # regenerates build.difference.md
 | `--difference` | rewrites `build.difference.md` at the repository root |
 
 Without tkinter the module is still importable: `--check` and `--difference` work, and
-only opening the window is refused with an install hint. PyYAML is **optional**: when
-present, every generated YAML is validated before writing; otherwise the file is
-written as-is (the build would catch structural errors anyway).
+only opening the window is refused with an install hint. PyYAML is **required** to read
+and assemble `distros/fedora-src/` (`python3 -m pip install pyyaml`).
 
-## What it reads from `image.yaml`
+## Sources read: `distros/fedora-src/`
 
-The file is not reloaded through PyYAML: it is split line by line, which is what makes
-a byte-for-byte identical rewrite possible (comments, ordering, indentation).
+The tool reads the **sources** and assembles the final YAML in memory for display:
+
+- `distros/fedora-src/common.yaml`: package groups `base` and `desktop`, files,
+  reusable script blocks (`{{name}}`) and default actions;
+- `distros/fedora-src/common_gnome_extra.yml`: optional GNOME extras (extensions, GDM
+  autologin, Nautilus, keyring, Decky);
+- `distros/fedora-src/editions/*.yaml`: one small file per edition (`image`, groups,
+  `packages_extra`/`packages_exclude`, overridden blocks, `post_packages_extra`,
+  `post_files_extra`).
+
+A generated YAML in `distros/fedora/` is not accepted as a source: open the matching
+file in `distros/fedora-src/editions/`. The assembled model is split line by line, so
+groups and blocks can be ticked without copying scripts.
 
 | YAML part | Handling |
 |---|---|
@@ -66,7 +77,7 @@ out. The list lives in `REQUIRED_HINTS` in the script:
 > Fan ON et Boost ON, PS5 Fedora Manager
 
 Practical consequence: to make a new script selectable, add a `# --- Title ---`
-comment right above it in `image.yaml`.
+comment right above it in `common.yaml` or in the edition block.
 
 ## The interface
 
@@ -74,15 +85,17 @@ comment right above it in `image.yaml`.
 
 - **Packages**: one header per group showing `(checked/total)`. Ticking the header
   toggles the whole group. The **Search** field filters by package or group name, and
-  **Check all / Uncheck all** act globally.
+  **Check all / Uncheck all** act globally. Packages unticked from a shared group are
+  saved in `packages_exclude`.
 - **Script blocks**: one checkbox per block, with its first code line as a preview.
-  Common `[commun]` blocks are locked.
+  Common `[commun]` blocks are locked; an unticked block is written empty in the source.
 
 ### "Additions" tab
 
-Five free-text fields, one entry per line, for things `image.yaml` does not contain.
-They are stored **inside the edition YAML** as dedicated blocks, so the file stays
-self-contained and the fields refill when the edition is reopened.
+Five free-text fields, one entry per line, for things the shared source does not contain.
+They are stored in the edition source in the `post_packages_extra` (repositories,
+packages, Flatpaks, commands) and `post_files_extra` (scripts) blocks, then injected
+into the final YAML. The fields refill when the edition is reopened.
 
 | Field | What is written to the YAML | Placement |
 |---|---|---|
@@ -104,47 +117,49 @@ On reload the tool reads those blocks back into the fields; `dnf install` and
 
 | Button | Action |
 |---|---|
-| Load an edition… | opens an existing YAML and fills checkboxes, name, description and additions (Ctrl+O) |
-| Save | writes `distros/fedora/<YAML file>` and regenerates the comparison (Ctrl+S) |
-| Save as… | choose another path |
-| YAML preview | shows the file that would be written, without saving |
+| Load an edition… | opens a source in `distros/fedora-src/editions/` and fills checkboxes, name, description and additions |
+| Save | writes `distros/fedora-src/editions/<file>.yaml`, regenerates `distros/fedora/<file>.yaml` and `build.difference.md` |
+| Save as… | chooses another path for the source |
+| YAML preview | shows the source that would be written, without saving |
 | Build comparison | regenerates `build.difference.md` |
-| Reset to base | reloads `image.yaml` with everything checked and empty additions |
+| Reset to base | reloads `distros/fedora-src/editions/image.yaml` with everything checked and empty additions |
 
 The status bar permanently shows `checked/total packages — checked/total blocks`.
 
 ## Saving
 
-1. **Image name**: `[A-Za-z0-9][A-Za-z0-9._-]*`. This is `image.name` in the YAML, and
-   therefore the `.img` name, the archive names and the release tag prefix.
-2. **YAML file**: pre-filled from the name (`ps5-` stripped, remainder sanitised) and
-   editable by hand. Files always go to `distros/fedora/` (unless *Save as…*).
+1. **Image name**: `[A-Za-z0-9][A-Za-z0-9._-]*`. This is `image.name` in the source
+   and final YAML, therefore the `.img` name, archive names and release name.
+2. **Source file**: pre-filled from the name (`ps5-` stripped, remainder sanitised) and
+   editable by hand. The source is written to `distros/fedora-src/editions/` (unless
+   *Save as…*).
 3. **Description**: required; it ends up in `image.description` and in the GitHub
-   release body. It is quoted automatically when it contains `:` or `#`.
+   release body.
 4. **Checks**:
    - refused when the name is invalid, the description empty, or no package selected;
-   - YAML validation (with PyYAML): `image.name` present, at least one package, a
-     complete `actions` section;
+   - source validation (`image.name`, `image.description`), then assembly and
+     PyYAML/bash validation of the final YAML;
    - warnings (can be bypassed): `git`/`make`/`gcc` unticked while ps5-linux-tools is
-     compiled during the build; Flatpaks requested without the Flathub block;
-     additions filled in locked mode;
-   - confirmation before overwriting an existing file, and a second confirmation for
-     `image.yaml` (the reference build).
-5. Finally it reports the file name, reminds you the workflow will pick it up, and
-   regenerates the comparison.
+     compiled; Flatpaks requested without the Flathub block; additions filled in locked
+     mode;
+   - confirmation before overwriting an existing source, and a second confirmation for
+     `distros/fedora-src/editions/image.yaml` (the reference build).
+5. After writing, the tool runs `assemble_fedora_yaml.py --only <edition> --validate`,
+   regenerates `distros/fedora/<edition>.yaml` and `build.difference.md`, then reports
+   success (or a warning if regeneration failed).
 
 ## Locked mode (hand-written edition)
 
-If the loaded YAML contains code that does not exist in `image.yaml`, the tool does not
-try to split it: it keeps the `actions` section **verbatim** and locks the block
-checkboxes. A banner explains it and only the name, description and packages stay
-editable. This is the case for `fedora-minimal_setup.yaml`.
+If the loaded source contains code that does not exist in the assembled base, the tool
+does not try to split it: it keeps the `actions` section **verbatim** and locks the
+block checkboxes. A banner explains it and only the name, description and packages stay
+editable. This is the case for `fedora-minimal_setup.yaml`, which overrides its actions.
 
 Two consequences worth knowing:
 
 - the **Additions** fields are not written in this mode (a warning says so on save);
-- on save, packages are rewritten in `image.yaml` order: same content (same packages,
-  same scripts) but comments and ordering may change.
+- on save, package choices are stored in the source's `packages_extra` and
+  `packages_exclude`; the final YAML content stays equivalent.
 
 Editions produced by the tool itself round-trip byte for byte.
 
@@ -163,14 +178,15 @@ There is no timestamp: the file only changes when the builds change. It contains
 
 ## Known limitations
 
-- The tool does not build anything: it writes a YAML. Building and releasing happen
-  afterwards through `build_image.sh` or the GitHub workflow.
-- It only changes `name`, `description`, the package list and action blocks; `source:`
-  and `files:` are copied verbatim. Kernel, file generators or image size must be
-  edited in `image.yaml` by hand.
+- The tool does not build anything: it writes a source and regenerates the final YAML.
+  Building and releasing happen afterwards through `build_image.sh` or the GitHub
+  workflow.
+- It changes the edition in `distros/fedora-src/editions/`: name, description, packages,
+  blocks and additions. Shared base changes, file generators or image size must be
+  edited in `distros/fedora-src/common.yaml` or in the edition source.
 - Blocks are recognised by their marker title: renaming a `# --- Title ---` in
-  `image.yaml` turns that block into an edition-specific one on reload (still included,
-  but no longer linked to the base).
+  `common.yaml` or an edition turns that block into an edition-specific one on reload
+  (still included, but no longer linked to the base).
 - The window has no theme or responsive layout below 940×620.
 
 ## Troubleshooting
@@ -180,15 +196,17 @@ There is no timestamp: the file only changes when the builds change. It contains
 | `ModuleNotFoundError: No module named 'tkinter'` | install `python3-tkinter` (Fedora) or `python3-tk` (Debian/Ubuntu); `--check` works without it |
 | `AttributeError: 'Checkbutton' object has no attribute 'get'` | old version of the tool: update `tools/edition_editor.py` |
 | "YAML invalide" on save | PyYAML is installed and the generated text does not parse; report the message, the YAML preview shows the exact text |
-| The YAML never appears in the comparison | the comparison only reads `distros/fedora/*.yaml`: check the file was written there (not through *Save as…* elsewhere) |
-| Nothing builds after a push | the `deploy` workflow ignores changes to `tools/**`, `**.md` and `.gitignore`: only `distros/**` changes (or a manual run) start a build |
+| The final YAML is out of date | the tool and the workflow assemble the sources: run `python3 tools/assemble_fedora_yaml.py --validate`, or check the source is in `distros/fedora-src/editions/` |
+| The comparison misses an edition | check the source is in `distros/fedora-src/editions/` and the final YAML was regenerated |
+| Nothing builds after a push | the `deploy` workflow ignores `tools/**`, `doc/**`, `**.md` and `.gitignore`: only `distros/**` changes (or a manual run) start a build |
 
 ## Code map
 
 | Item | Role |
 |---|---|
-| `load_model` / `parse_text` | split a YAML into `image`, `source`, package groups, `files`, triggers and blocks |
-| `render_edition` | rewrite the whole YAML from the model and the checkbox state |
+| `load_base_model` / `load_source_data` / `assemble_source_text` | read the shared source and edition, assemble the final YAML in memory |
+| `build_source_data` / `_build_source_data` | rebuild the edition source from checkboxes and additions |
+| `load_model` / `parse_text` | split the assembled YAML into `image`, `source`, package groups, `files`, triggers and blocks |
 | `extras_blocks` / `apply_extras` / `extras_from_blocks` | round-trip between the "Additions" fields and the YAML blocks |
 | `selection_from_loaded` | derive checkbox state from an existing YAML (+ locked mode) |
 | `difference_markdown` / `write_difference_file` | generate `build.difference.md` |

@@ -1,12 +1,13 @@
 # L'éditeur d'éditions — `tools/edition_editor.py`
 
-Outil en Python/Tkinter qui part de la build de référence `distros/fedora/image.yaml`
-et écrit un YAML d'édition autonome dans `distros/fedora/`. On y coche les paquets et
-les blocs de script à garder, on ajoute éventuellement dépôts, paquets RPM, flatpaks,
-commandes et scripts, puis on enregistre : le fichier produit garde exactement le
-format de la base, donc `build_image.sh`, `entrypoint.sh` et le workflow GitHub n'ont
-rien de spécifique à faire — il suffit que le fichier existe pour qu'une nouvelle
-build, ses archives et sa release soient créées.
+Outil en Python/Tkinter qui part du socle commun `distros/fedora-src/common.yaml` et
+de la base `distros/fedora-src/editions/image.yaml`. On y coche les paquets et les blocs
+de script à garder, on ajoute éventuellement dépôts, paquets RPM, flatpaks, commandes et
+scripts, puis on enregistre : l'outil écrit la source de l'édition dans
+`distros/fedora-src/editions/` et régénère automatiquement le YAML final
+`distros/fedora/<édition>.yaml` avec `tools/assemble_fedora_yaml.py`. Le workflow
+assemble aussi les sources avant chaque build ; il suffit donc que l'édition existe pour
+obtenir une nouvelle build, ses archives et sa release.
 
 - Documentation du builder : [`builder_fr.md`](builder_fr.md)
 - English version: [`editor_en.md`](editor_en.md)
@@ -29,14 +30,25 @@ python3 tools/edition_editor.py --difference  # régénère build.difference.md
 | `--difference` | réécrit `build.difference.md` à la racine du dépôt |
 
 Sans tkinter, le module reste importable : `--check` et `--difference` fonctionnent,
-seul le lancement de la fenêtre est refusé avec un message d'installation.
-PyYAML est **optionnel** : s'il est présent, chaque YAML généré est validé avant
-écriture ; sinon l'outil écrit sans validation (le build la fera de toute façon).
+seul le lancement de la fenêtre est refusé avec un message d'installation. PyYAML est
+**requis** pour lire et assembler `distros/fedora-src/` (`python3 -m pip install pyyaml`).
 
-## Ce que l'outil lit dans `image.yaml`
+## Sources lues : `distros/fedora-src/`
 
-Le fichier n'est pas rechargé via PyYAML : il est découpé ligne par ligne, ce qui
-permet de réécrire un YAML identique à l'octet près (commentaires, ordre, indentation).
+L'outil lit les **sources** puis assemble le YAML final en mémoire pour l'affichage :
+
+- `distros/fedora-src/common.yaml` : groupes de paquets `base` et `desktop`, fichiers,
+  blocs de script réutilisables (`{{nom}}`) et actions par défaut ;
+- `distros/fedora-src/common_gnome_extra.yml` : extras GNOME optionnels (extensions,
+  autologin GDM, Nautilus, trousseau, Decky) ;
+- `distros/fedora-src/editions/*.yaml` : un petit fichier par édition (`image`, groupes,
+  `packages_extra`/`packages_exclude`, blocs surchargés, `post_packages_extra`,
+  `post_files_extra`).
+
+Un YAML généré de `distros/fedora/` n'est pas accepté comme source : il faut ouvrir le
+fichier correspondant dans `distros/fedora-src/editions/`. Le modèle assemblé est
+découpé ligne par ligne, ce qui permet de cocher les groupes et les blocs sans recopier
+les scripts.
 
 | Partie du YAML | Traitement |
 |---|---|
@@ -66,7 +78,7 @@ grisée. La liste est définie par `REQUIRED_HINTS` dans le script :
 > Fan ON et Boost ON, PS5 Fedora Manager
 
 Conséquence pratique : pour rendre un nouveau script sélectionnable, il suffit
-d'ajouter un commentaire `# --- Titre ---` juste avant dans `image.yaml`.
+d'ajouter un commentaire `# --- Titre ---` juste avant dans `common.yaml` ou dans le bloc de l'édition.
 
 ## L'interface
 
@@ -74,15 +86,18 @@ d'ajouter un commentaire `# --- Titre ---` juste avant dans `image.yaml`.
 
 - **Paquets** : un en-tête par groupe avec le compteur `(cochés/total)`. Cocher ou
   décocher l'en-tête agit sur tout le groupe. Le champ **Rechercher** filtre par nom
-  de paquet ou de groupe, et **Tout cocher / Tout décocher** agit globalement.
+  de paquet ou de groupe, et **Tout cocher / Tout décocher** agit globalement. Les
+  paquets décochés d'un groupe commun sont enregistrés dans `packages_exclude`.
 - **Blocs de script** : une case par bloc, avec sa première ligne de code en aperçu.
-  Les blocs `[commun]` sont verrouillés.
+  Les blocs `[commun]` sont verrouillés ; un bloc décoché est écrit vide dans la source.
 
 ### Onglet « Ajouts »
 
-Cinq champs libres, une entrée par ligne, pour ajouter ce que `image.yaml` ne contient
-pas. Ils sont stockés **dans le YAML de l'édition** sous forme de blocs dédiés : le
-fichier reste autonome et les champs se rechargent si on rouvre l'édition.
+Cinq champs libres, une entrée par ligne, pour ajouter ce que le socle commun ne contient
+pas. Ils sont stockés dans la source de l'édition, dans les blocs
+`post_packages_extra` (dépôts, paquets, flatpaks, commandes) et `post_files_extra`
+(scripts), puis injectés dans le YAML final. Les champs se rechargent si on rouvre
+l'édition.
 
 | Champ | Ce qui est écrit dans le YAML | Emplacement |
 |---|---|---|
@@ -105,51 +120,51 @@ noms de paquets et les identifiants flatpak.
 
 | Bouton | Action |
 |---|---|
-| Charger une édition… | ouvre un YAML existant et remplit cases, nom, description, ajouts (Ctrl+O) |
-| Enregistrer | écrit `distros/fedora/<Fichier YAML>` et régénère le comparatif (Ctrl+S) |
-| Enregistrer sous… | choisit un autre chemin |
-| Aperçu YAML | montre le fichier qui serait écrit, sans rien enregistrer |
+| Charger une édition… | ouvre une source de `distros/fedora-src/editions/` et remplit cases, nom, description, ajouts |
+| Enregistrer | écrit `distros/fedora-src/editions/<fichier>.yaml`, régénère `distros/fedora/<fichier>.yaml` et `build.difference.md` |
+| Enregistrer sous… | choisit un autre chemin pour la source |
+| Aperçu YAML | montre la source qui serait écrite, sans rien enregistrer |
 | Comparatif des builds | régénère `build.difference.md` |
-| Repartir de la base | recharge `image.yaml` avec tout coché et les ajouts vidés |
+| Repartir de la base | recharge `distros/fedora-src/editions/image.yaml` avec tout coché et les ajouts vidés |
 
 Le compteur en bas indique en permanence `paquets cochés/total — blocs cochés/total`.
 
 ## Enregistrement
 
-1. **Nom de l'image** : `[A-Za-z0-9][A-Za-z0-9._-]*`. C'est `image.name` dans le YAML,
-   et donc le nom du `.img`, des archives et le préfixe du tag de release.
-2. **Fichier YAML** : pré-rempli automatiquement à partir du nom (`ps5-` retiré, le
-   reste assaini), modifiable à la main. Le fichier est toujours écrit dans
-   `distros/fedora/` (sauf via *Enregistrer sous…*).
+1. **Nom de l'image** : `[A-Za-z0-9][A-Za-z0-9._-]*`. C'est `image.name` dans la source
+   et le YAML final, donc le nom du `.img`, des archives et de la release.
+2. **Fichier source** : pré-rempli automatiquement à partir du nom (`ps5-` retiré, le
+   reste assaini), modifiable à la main. La source est écrite dans
+   `distros/fedora-src/editions/` (sauf via *Enregistrer sous…*).
 3. **Description** : obligatoire ; elle part dans `image.description` et dans le corps
-   de la release GitHub. Elle est mise entre guillemets automatiquement si elle
-   contient `:` ou `#`.
+   de la release GitHub.
 4. **Contrôles** :
    - refus si le nom est invalide, la description vide, ou aucun paquet coché ;
-   - validation YAML (si PyYAML est installé) : `image.name` présent, au moins un
-     paquet, section `actions` complète ;
+   - validation de la source (`image.name`, `image.description`) puis assemblage et
+     contrôle PyYAML/bash du YAML final ;
    - avertissements (on peut passer outre) : `git`/`make`/`gcc` décochés alors que
-     ps5-linux-tools est compilé pendant le build ; flatpaks demandés sans le bloc
-     Flathub ; champs « Ajouts » remplis en mode verrouillé ;
-   - confirmation avant d'écraser un fichier existant, et double confirmation pour
-     `image.yaml` (la build de référence).
-5. À la fin : le nom du fichier, un rappel que le workflow le prendra automatiquement,
-   et le comparatif est régénéré.
+     ps5-linux-tools est compilé ; flatpaks demandés sans le bloc Flathub ; champs
+     « Ajouts » remplis en mode verrouillé ;
+   - confirmation avant d'écraser une source existante, et double confirmation pour
+     `distros/fedora-src/editions/image.yaml` (la build de référence).
+5. Après écriture, l'outil lance `assemble_fedora_yaml.py --only <édition> --validate`,
+   régénère `distros/fedora/<édition>.yaml` et `build.difference.md`, puis affiche un
+   message de confirmation (ou un avertissement si la régénération échoue).
 
 ## Mode verrouillé (édition écrite à la main)
 
-Si le YAML chargé contient du code qui n'existe pas dans `image.yaml`, l'outil ne
-cherche pas à le découper : il conserve la section `actions` **telle quelle** et
+Si la source chargée contient du code qui n'existe pas dans la base assemblée, l'outil
+ne cherche pas à le découper : il conserve la section `actions` **telle quelle** et
 verrouille les cases de blocs. Un bandeau l'indique et seuls le nom, la description et
-les paquets restent modifiables. C'est le cas de `fedora-minimal_setup.yaml`.
+les paquets restent modifiables. C'est le cas de `fedora-minimal_setup.yaml`, qui
+surcharge ses actions.
 
 Deux conséquences à connaître :
 
 - les champs de l'onglet **Ajouts** ne sont pas écrits dans ce mode (un avertissement
   le signale à l'enregistrement) ;
-- à l'enregistrement, les paquets sont réécrits dans l'ordre de `image.yaml` : le
-  contenu est identique (mêmes paquets, mêmes scripts) mais les commentaires et
-  l'ordre peuvent changer.
+- à l'enregistrement, le choix des paquets est stocké dans `packages_extra` et
+  `packages_exclude` de la source ; le contenu du YAML final reste équivalent.
 
 Les éditions générées par l'outil, elles, se réenregistrent à l'octet près.
 
@@ -169,15 +184,14 @@ Il contient :
 
 ## Limites connues
 
-- L'outil ne crée pas de build : il écrit un YAML. La build et la release se font
-  ensuite par `build_image.sh` ou par le workflow GitHub.
-- Il ne modifie que `name`, `description`, la liste des paquets et les blocs
-  d'actions ; `source:` et `files:` sont recopiés à l'identique. Pour changer le
-  noyau, les générateurs de fichiers ou la taille d'image, éditer `image.yaml` à la
-  main.
+- L'outil ne crée pas de build : il écrit une source et régénère le YAML final. La
+  build et la release se font ensuite par `build_image.sh` ou par le workflow GitHub.
+- Il modifie l'édition dans `distros/fedora-src/editions/` : nom, description, paquets,
+  blocs et ajouts. Pour changer le socle commun, les générateurs de fichiers ou la
+  taille d'image, éditer `distros/fedora-src/common.yaml` ou la source de l'édition.
 - Les blocs ne sont reconnus que par leur titre de marqueur : renommer un
-  `# --- Titre ---` dans `image.yaml` transforme le bloc en bloc « propre à
-  l'édition » à la relecture (il reste inclus, mais n'est plus relié à la base).
+  `# --- Titre ---` dans `common.yaml` ou dans une édition transforme le bloc en bloc
+  « propre à l'édition » à la relecture (il reste inclus, mais n'est plus relié à la base).
 - La fenêtre n'a pas de thème ni de taille adaptative en dessous de 940×620.
 
 ## Dépannage
@@ -187,15 +201,17 @@ Il contient :
 | `ModuleNotFoundError: No module named 'tkinter'` | installer `python3-tkinter` (Fedora) ou `python3-tk` (Debian/Ubuntu) ; `--check` fonctionne sans |
 | `AttributeError: 'Checkbutton' object has no attribute 'get'` | ancienne version de l'outil : mettre à jour `tools/edition_editor.py` |
 | « YAML invalide » à l'enregistrement | PyYAML est installé et le fichier produit ne se relit pas ; envoyer le message d'erreur, l'aperçu YAML montre le texte exact |
-| Le YAML n'apparaît pas dans le comparatif | le comparatif ne lit que `distros/fedora/*.yaml` : vérifier que le fichier a bien été écrit là (et non via un `Enregistrer sous…` ailleurs) |
-| Rien ne se construit après un push | le workflow `deploy` ignore les modifications de `tools/**`, `**.md` et `.gitignore` : seuls les changements de `distros/**` (ou un lancement manuel) déclenchent une build |
+| Le YAML final n'est pas à jour | l'outil ou le workflow assemble les sources : lancer `python3 tools/assemble_fedora_yaml.py --validate`, ou vérifier que la source est bien dans `distros/fedora-src/editions/` |
+| Le comparatif n'inclut pas une édition | vérifier que la source est dans `distros/fedora-src/editions/` et que le YAML final a été régénéré |
+| Rien ne se construit après un push | le workflow `deploy` ignore `tools/**`, `doc/**`, `**.md` et `.gitignore` : seuls les changements de `distros/**` (ou un lancement manuel) déclenchent une build |
 
 ## Repères dans le code
 
 | Élément | Rôle |
 |---|---|
-| `load_model` / `parse_text` | découpe un YAML en `image`, `source`, groupes de paquets, `files`, triggers et blocs |
-| `render_edition` | réécrit le YAML complet à partir du modèle et des cases cochées |
+| `load_base_model` / `load_source_data` / `assemble_source_text` | lit le socle commun et l'édition, assemble le YAML final en mémoire |
+| `build_source_data` / `_build_source_data` | reconstruit la source de l'édition à partir des cases et des ajouts |
+| `load_model` / `parse_text` | découpe le YAML assemblé en `image`, `source`, groupes de paquets, `files`, triggers et blocs |
 | `extras_blocks` / `apply_extras` / `extras_from_blocks` | conversion aller-retour entre les champs « Ajouts » et les blocs du YAML |
 | `selection_from_loaded` | déduit l'état des cases depuis un YAML existant (+ mode verrouillé) |
 | `difference_markdown` / `write_difference_file` | génère `build.difference.md` |

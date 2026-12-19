@@ -20,6 +20,7 @@ build_image.sh --distro fedora --variant fedora-gaming_edition
         │                  puis empaquette en .rpm (fedora) / .deb / .pkg.tar.zst
         │
         ├─ 2. Rootfs     : distrobuilder build-dir distros/fedora/<edition>.yaml
+        │                  (YAML final assemblé depuis distros/fedora-src/)
         │                  -> work/chroot-fedora-<edition>/  (dnf, fichiers, scripts)
         │
         └─ 3. Image      : truncate + parted + mkfs + copie du rootfs
@@ -104,25 +105,40 @@ Le chroot est réutilisé d'un run à l'autre s'il est déjà peuplé ; `--clean
   `__DISTRO__` remplacé par le label), `vram.txt`, `kexec.sh` ;
 - renommage final en `output/<image.name>.img`.
 
-## Éditions (YAML) et nom d'image
+## Éditions (sources et YAML final) et nom d'image
 
-Chaque build Fedora est décrite par un fichier `distros/fedora/<stem>.yaml`. Le nom de
-l'image vient de `image.name` dans ce fichier :
+Les sources Fedora sont dans `distros/fedora-src/` :
 
-| Édition | YAML | `image.name` |
-|---|---|---|
-| Base | `image.yaml` | `ps5-fedora` |
-| COSMIC | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` |
-| KDE Plasma | `fedora-kde_edition.yaml` | `ps5-fedora-kde_edition` |
-| Sway | `fedora-sway_edition.yaml` | `ps5-fedora-sway_edition` |
-| Niri | `fedora-niri_edition.yaml` | `ps5-fedora-niri_edition` |
-| Miracle WM | `fedora-miraclewm_edition.yaml` | `ps5-fedora-miraclewm_edition` |
-| Desktop | `fedora-desktop_edition.yaml` | `ps5-fedora-desktop_edition` |
-| Gaming | `fedora-gaming_edition.yaml` | `ps5-fedora-gaming_edition` |
-| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` |
-| Dev | `fedora-dev_edition.yaml` | `ps5-fedora-dev_edition` |
-| Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` |
-| Test | `fedora-test_build.yaml` | `ps5-fedora-test_build` |
+- `common.yaml` : paquets des groupes `base` et `desktop`, fichiers, blocs de script
+  réutilisables (`{{nom}}`) et actions par défaut ;
+- `common_gnome_extra.yml` : extras GNOME optionnels (extensions, autologin GDM,
+  Nautilus, trousseau, Decky), inclus par `image` et Workstation ;
+- `editions/<stem>.yaml` : la source propre à chaque édition (`image`, groupes,
+  `packages_extra`/`packages_exclude`, blocs surchargés, ajouts).
+
+`tools/assemble_fedora_yaml.py` combine ces fichiers et écrit les YAML finaux
+`distros/fedora/<stem>.yaml` utilisés par `build_image.sh` et le CI. Le formulaire et le
+workflow assembler le socle avant chaque build ; en local :
+
+```bash
+python3 tools/assemble_fedora_yaml.py --validate
+python3 tools/assemble_fedora_yaml.py --check --validate   # contrôle du sync-check
+```
+
+Le nom de l'image vient de `image.name` dans la source de l'édition :
+
+| Édition | Source (`editions/`) | YAML final (`distros/fedora/`) | `image.name` |
+|---|---|---|---|
+| Base | `image.yaml` | `image.yaml` | `ps5-fedora` |
+| Workstation | `fedora-workstation_gnome_edition.yaml` | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` |
+| COSMIC | `fedora-cosmic_edition.yaml` | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` |
+| KDE Plasma | `fedora-kde_edition.yaml` | `fedora-kde_edition.yaml` | `ps5-fedora-kde_edition` |
+| Sway | `fedora-sway_edition.yaml` | `fedora-sway_edition.yaml` | `ps5-fedora-sway_edition` |
+| Niri | `fedora-niri_edition.yaml` | `fedora-niri_edition.yaml` | `ps5-fedora-niri_edition` |
+| Miracle WM | `fedora-miraclewm_edition.yaml` | `fedora-miraclewm_edition.yaml` | `ps5-fedora-miraclewm_edition` |
+| Cinnamon | `fedora-cinnamon_edition.yaml` | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` |
+| Budgie | `fedora-budgie_edition.yaml` | `fedora-budgie_edition.yaml` | `ps5-fedora-budgie_edition` |
+| Minimal | `fedora-minimal_setup.yaml` | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` |
 
 - `image.name` devient le `.img`, les noms d'archives et le préfixe du tag de release.
 - Sans `image.name`, le script retombe sur `ps5-<distro>[-<variant>]`.
@@ -203,23 +219,28 @@ Points importants :
 ## Ajouter une édition
 
 **Avec l'éditeur** (recommandé) : voir [`editor_fr.md`](editor_fr.md), puis
-`Enregistrer` — le fichier arrive dans `distros/fedora/` et le comparatif est mis à jour.
+`Enregistrer` — la source arrive dans `distros/fedora-src/editions/`, le YAML final dans
+`distros/fedora/` et le comparatif est mis à jour.
 
 **À la main** :
 
-1. `cp distros/fedora/fedora-dev_edition.yaml distros/fedora/fedora-ma_edition.yaml`
-2. changer `image.name` et `image.description`, ajuster les paquets/scripts ;
-3. rien d'autre : le workflow liste `distros/fedora/*.yaml` et construit, compresse et
-   publie chaque fichier trouvé.
+1. créer `distros/fedora-src/editions/fedora-ma_edition.yaml` à partir d'une source
+   existante ;
+2. changer `image.name` et `image.description`, ajuster paquets/blocs/ajouts ;
+3. lancer `python3 tools/assemble_fedora_yaml.py --validate` (ou `--only <stem>`) ;
+4. rien d'autre : le workflow assemble, liste `distros/fedora/*.yaml` et construit,
+   compresse et publie chaque YAML trouvé.
 
-`image.yaml` sert aussi de base au job noyau du CI : elle doit rester la build de
-référence complète.
+`distros/fedora-src/editions/image.yaml` sert aussi de base au job noyau du CI : elle
+doit rester la build de référence complète.
 
 ## Intégration continue (GitHub Actions)
 
 `.github/workflows/trigger-builds.yml` (`deploy`) déclenche `build-image.yml` sur
-push vers `main` (sauf `tools/**`, `**.md`, `.gitignore`), sur lancement manuel, ou
-sur une PR étiquetée `run-ci`.
+push vers `main` (sauf `tools/**`, `doc/**`, `**.md`, `.gitignore` et les workflows de
+maintenance), sur lancement manuel, ou sur une PR étiquetée `run-ci`. Le workflow
+`.github/workflows/sync-check.yml` vérifie séparément que `distros/fedora-src/` et
+`distros/fedora/` sont synchronisés.
 
 ```
 editions ──► kernel ──► build (matrice) ──► publish ──► release (matrice, upload) ──► release-prune
@@ -300,7 +321,8 @@ CachyOS) avec des scripts `kexec` pour changer de distribution au démarrage.
 | rootfs incohérent après une modification | relancer avec `--clean` (vide `work/`, `linux-bin/`, `cache/`, `output/`) |
 | « no space left on device » | libérer de l'espace : chaque édition garde son chroot + image de 12 Go |
 | Artefact noyau en `EACCES` dans le CI | ne pas uploader `linux-bin/` en entier : le workflow copie d'abord le `.rpm` |
-| Rien ne se lance après un push | le workflow ignore `tools/**`, `**.md`, `.gitignore` : toucher `distros/**` ou lancer `deploy` manuellement |
+| Rien ne se lance après un push | le workflow ignore `tools/**`, `doc/**`, `**.md`, `.gitignore` : toucher `distros/**` ou lancer `deploy` manuellement |
+| YAML final désynchronisé | `python3 tools/assemble_fedora_yaml.py --check --validate` (même contrôle que `sync-check.yml`), puis `--validate` pour régénérer |
 | `Failed to enable unit: Unit x.service does not exist` | le script active un service dont le paquet n'est pas installé dans l'édition ; `enable_unit` (dans `post-packages`) ignore désormais les unités absentes |
 | Une seule édition est rouge, les autres sont publiées | comportement voulu : les échecs sont isolés ; corriger le YAML puis relancer avec `variant` |
 
@@ -315,10 +337,14 @@ docker/image-builder/
   Dockerfile                       # distrobuilder, skopeo, umoci, parted…
   entrypoint.sh                    # build d'une distribution
   entrypoint-multi.sh              # build multi-distro
-distros/fedora/*.yaml              # une édition = un fichier
+distros/fedora-src/common.yaml    # socle commun Fedora (paquets, blocs, actions)
+distros/fedora-src/common_gnome_extra.yml  # extras GNOME optionnels
+distros/fedora-src/editions/*.yaml # une source par édition
+distros/fedora/*.yaml              # YAML finaux générés (consommés par le build)
 distros/fedora/build-rootfs.sh     # (si présent) rootfs maison
 distros/shared/                    # hooks communs (zz-update-boot…)
 boot/                              # cmdline.txt, vram.txt, kexec.sh
-tools/edition_editor.py            # éditeur graphique des YAML
+tools/assemble_fedora_yaml.py      # assemble les sources vers les YAML finaux
+tools/edition_editor.py            # éditeur graphique des sources
 doc/                               # cette documentation
 ```

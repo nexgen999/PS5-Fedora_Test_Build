@@ -4,38 +4,29 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    # L'outil d'édition, le comparatif et la doc ne changent pas l'image :
-    # inutile de relancer toutes les éditions (plusieurs heures) pour eux.
+    # L'outil d'édition, le comparatif, la doc et les contrôles ne changent pas
+    # l'image : inutile de relancer toutes les éditions (plusieurs heures).
     paths-ignore:
       - 'tools/**'
+      - 'doc/**'
       - '**.md'
       - '.gitignore'
-      # Le noyau custom a son propre workflow : il ne change pas les images.
-      - 'kernel-custom/**'
-      - '.github/workflows/kernel-custom.yml'
+      - '.github/workflows/sync-check.yml'
+      - '.github/workflows/move-release-tag.yml'
+      - '.github/workflows/test-uploads.yml'
+      - '.github/workflows/upstream-patches-watch.yml'
   pull_request_target:
     types: [labeled]
     branches: [main]
 
 jobs:
-  # Les noyaux custom suivent les images. Le workflow ne recompile que si ses
-  # entrees ont change (kernel-custom/plan.sh les compare a l'empreinte publiee
-  # dans la release), donc l'appeler a chaque build ne coute rien quand tout est
-  # deja a jour. Il ne bloque pas les images : les deux tournent en parallele.
-  kernel-custom:
-    permissions:
-      contents: write
-    uses: ./.github/workflows/kernel-custom.yml
-    with:
-      force: false
-
   image:
     if: github.event.label.name == 'run-ci' || github.event_name != 'pull_request_target'
     permissions:
       contents: write
     # Une branche par distribution : Fedora, Ubuntu 26.04 et Proxmox VE 8. Chacune
-    # crée sa propre release ps5-<distro>-images-... ; un échec n'arrête pas les
-    # autres.
+    # crée ou met à jour sa propre release ps5-<distro>-latest ; un échec
+    # n'arrête pas les autres.
     strategy:
       fail-fast: false
       matrix:

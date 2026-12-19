@@ -1,9 +1,11 @@
 # Les builds Fedora — catalogue
 
-Chaque build est **un fichier YAML** dans `distros/fedora/`. Le workflow les découvre
-tout seul : ajouter un fichier suffit à obtenir une nouvelle image et ses archives, et
-toutes les éditions construites par un run sont regroupées dans **une seule release**. Le
-nom de l'image et des archives vient de `image.name` dans le YAML.
+Chaque build part d'une **source** dans `distros/fedora-src/editions/` (socle commun
+`common.yaml` + fichier de l'édition) assemblée en un **YAML final** dans
+`distros/fedora/`. Le workflow assemble puis découvre tous les YAML finaux : ajouter une
+source et son YAML final suffit à obtenir une nouvelle image et ses archives, et toutes
+les éditions construites par un run sont regroupées dans **une seule release**. Le nom de
+l'image et des archives vient de `image.name`.
 
 - Éditeur graphique pour cocher/décocher : [`editor_fr.md`](editor_fr.md)
 - Fonctionnement du builder : [`builder_fr.md`](builder_fr.md)
@@ -13,32 +15,30 @@ nom de l'image et des archives vient de `image.name` dans le YAML.
 
 ## Tableau récapitulatif
 
-| Édition | Fichier | `image.name` | Paquets | Bureau / session | Connexion |
+| Édition | YAML (`distros/fedora/`) | `image.name` | Paquets | Bureau / session | Connexion |
 |---|---|---|--:|---|---|
-| Base | `image.yaml` | `ps5-fedora` | 194 | GNOME (Wayland) | GDM + autologin |
-| Desktop | `fedora-desktop_edition.yaml` | `ps5-fedora-desktop_edition` | 181 | GNOME (Wayland) | GDM + autologin |
-| Dev | `fedora-dev_edition.yaml` | `ps5-fedora-dev_edition` | 189 | GNOME (Wayland) | GDM + autologin |
-| Gaming | `fedora-gaming_edition.yaml` | `ps5-fedora-gaming_edition` | 176 | GNOME (Wayland) | GDM + autologin |
-| Test | `fedora-test_build.yaml` | `ps5-fedora-test_build` | 194 | GNOME (Wayland) | GDM + autologin |
-| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` | 194 | GNOME complet Workstation (Wayland) | GDM + autologin |
-| Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 72 | aucune au départ (CLI + menu d'installation) | console (autologin) / SSH |
+| Base | `image.yaml` | `ps5-fedora` | 199 | GNOME (Wayland) | GDM + autologin |
+| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` | 199 | GNOME complet Workstation (Wayland) | GDM + autologin |
 | COSMIC | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` | 137 | COSMIC (Wayland) | cosmic-greeter (greetd) |
 | KDE | `fedora-kde_edition.yaml` | `ps5-fedora-kde_edition` | 137 | Plasma 6 (Wayland) | SDDM |
-| Cinnamon | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` | 145 | Cinnamon (X11) | LightDM + autologin |
-| Budgie | `fedora-budgie_edition.yaml` | `ps5-fedora-budgie_edition` | 145 | Budgie (Wayland labwc, Xorg dispo) | SDDM + autologin |
 | Sway | `fedora-sway_edition.yaml` | `ps5-fedora-sway_edition` | 137 | Sway (Wayland) | SDDM |
 | Niri | `fedora-niri_edition.yaml` | `ps5-fedora-niri_edition` | 137 | Niri (Wayland) | SDDM |
 | Miracle WM | `fedora-miraclewm_edition.yaml` | `ps5-fedora-miraclewm_edition` | 137 | Miracle WM (Wayland) | SDDM |
+| Cinnamon | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` | 148 | Cinnamon (X11) | LightDM + autologin |
+| Budgie | `fedora-budgie_edition.yaml` | `ps5-fedora-budgie_edition` | 148 | Budgie (Wayland labwc, Xorg dispo) | SDDM + autologin |
+| Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 72 | aucune au départ (CLI + menu d'installation) | console (autologin) / SSH |
 
-Le nombre de paquets est celui **listé dans le YAML** (ce que voit
-[`build.difference.md`](../build.difference.md)). Les environnements de bureau alternatifs
-(COSMIC, Plasma, Sway, Niri, Miracle WM) sont installés par leur groupe comps dans
-`post-packages`, donc l'image finale contient bien plus que ces 137 paquets.
+Le nombre de paquets est celui **listé dans le YAML final** (ce que voit
+[`build.difference.md`](../build.difference.md)) ; il inclut les paquets du socle commun
+`common.yaml` et les extras de `common_gnome_extra.yml` pour Base et Workstation. Les
+environnements de bureau alternatifs (COSMIC, Plasma, Sway, Niri, Miracle WM) sont
+installés par leur groupe comps dans `post-packages`, donc l'image finale contient bien
+plus que ces 137 paquets.
 
-Quatre éditions GNOME (Desktop, Dev, Gaming, Test) sont pour l'instant mises de côté dans
-[`distros_test/fedora/`](../distros_test/fedora/) pour éviter plusieurs builds GNOME en
-parallèle, la Workstation complète les remplaçant : elles ne sont donc plus découvertes ni
-construites par le workflow. Les remettre dans `distros/fedora/` suffit à les retrouver.
+Les anciennes éditions GNOME Desktop, Dev, Gaming et Test sont conservées comme archives
+dans [`distros_test/fedora/`](../distros_test/fedora/) ; elles ne sont plus découvertes ni
+construites par le workflow. Pour les réintégrer proprement, il faut les convertir en
+sources `distros/fedora-src/editions/` et régénérer les YAML finaux.
 
 ## Socle commun à toutes les builds Fedora
 
@@ -46,9 +46,12 @@ Tout ce qui suit est présent dans **chaque** image Fedora, quelle que soit l'é
 
 - Fedora 45 x86_64 (`image.release: "45"`, source `kojipkgs.fedoraproject.org`), rootfs
   construit par distrobuilder.
-- **Noyau PS5** compilé depuis `ps5-linux-patches` (tag `kernel-7.3.3-c8fe83a`, voir
+- **Noyau PS5** compilé depuis `ps5-linux-patches` (tag `kernel-7.3.3-faffc7a`, voir
   `PATCHES_REF` dans `build_image.sh`), empaqueté en `.rpm` et installé dans l'image
-  depuis `/opt/rpms` par `post-files`.
+  depuis `/opt/rpms` par `post-files`. Les options noyau custom sont sur la branche
+  `kernel`.
+- **Socle commun** : paquets des groupes `base` (47) et `desktop` (90) dans
+  `distros/fedora-src/common.yaml`, blocs `{{nom}}` réutilisables.
 - Utilisateur `ps5` / mot de passe `ps5`, groupe `wheel` avec `sudo` sans mot de passe,
   compte `root` verrouillé (`passwd -l root`), SSH activé (`PermitRootLogin no`,
   `PasswordAuthentication yes`).
@@ -56,8 +59,9 @@ Tout ce qui suit est présent dans **chaque** image Fedora, quelle que soit l'é
   `linux-firmware`, SSH.
 - **WiFi interne IW620** : service `ps5-iw620.service` qui récupère le firmware depuis
   l'ESP, décharge `moal` si nécessaire et réactive le radio.
-- **Fan ON + Boost ON** : `ps5-performance.service` (oneshot) appelle `ps5_control --fan on`
-  puis `--boost on`, binaire compilé depuis `ps5-linux-tools`.
+- **Fan ON + Boost ON** : `ps5fan.service` (`ps5_control --fan on`) et `ps5boost.service`
+  (`ps5_control --boost on`), unités oneshot identiques à `ps5-linux-tools` (noms reconnus par
+  le PS5 Fedora Manager), binaire compilé depuis `ps5-linux-tools`.
 - Rootfs extensible (`grow-rootfs.service`), zram = moitié de la RAM en zstd, SELinux
   désactivé.
 - XWayland (`xorg-x11-server-Xwayland`) pour les applications X11, polkit, portals,
@@ -72,59 +76,48 @@ Tout ce qui suit est présent dans **chaque** image Fedora, quelle que soit l'é
 Commun à toutes **sauf `minimal_setup`** :
 
 - RPM Fusion free + nonfree et les codecs (`ffmpeg`, `gstreamer1-plugins-bad-freeworld`,
-  `gstreamer1-plugins-ugly`), Flathub, Balena Etcher, pilotes Mesa 32 bits (Steam/i686).
-- **PS5 Fedora Manager** (application GTK4) installée dans `/usr/share/applications`.
+  `gstreamer1-plugins-ugly`), dépôts Flatpak **Flathub** et **Flatpark**, Balena Etcher,
+  pilotes Mesa 32 bits (Steam/i686).
+- **PS5 Fedora Manager** (application GTK4) et **PS5 Fedora Gaming Center**, installées
+  dans `/usr/share/applications`.
+
+Sur les éditions GNOME (`image` et `fedora-workstation_gnome_edition`), le fichier
+`common_gnome_extra.yml` ajoute 5 paquets (`dconf`, `unzip`, `gnome-menus`,
+`gnome-shell-extension-appindicator`, `libgtop2`) et préinstalle les extensions GNOME :
+ArcMenu, Bluetooth Battery Monitor (active), Blur my Shell, Clipboard Indicator (active),
+Dash to Dock (active), Dhruva, EasyEffects Preset Selector (ignorée sans version
+compatible GNOME 51), Just Perfection (active), Tiling Shell (active), Vitals (active),
+AppIndicator Support et GSConnect.
 
 ## Famille GNOME
 
-Ces six builds partagent le même bloc de bureau (GNOME Shell + GDM) et le même mécanisme
-d'autologin : `/etc/gdm/custom.conf` avec `AutomaticLogin=ps5` et le marqueur
-`gnome-initial-setup-done` pour ne pas afficher l'assistant au premier boot.
+Ces deux builds partagent le même bloc de bureau (GNOME Shell + GDM), les extras de
+`common_gnome_extra.yml` et le même mécanisme d'autologin : `/etc/gdm/custom.conf` avec
+`AutomaticLogin=ps5` et le marqueur `gnome-initial-setup-done` pour ne pas afficher
+l'assistant au premier boot.
 
-### Base — `image.yaml` → `ps5-fedora` (194 paquets)
+### Base — `editions/image.yaml` → `ps5-fedora` (199 paquets)
 
 La référence : GNOME complet, applications GNOME, connectivité mobile (GSConnect, MTP,
-SSHFS, ADB/Fastboot), impression/scan, codecs, outillage de développement complet et
-pile gaming (Steam, Decky Loader). C'est la seule édition qui porte le badge **Latest**
-sur GitHub.
+SSHFS, ADB/Fastboot), impression/scan, codecs, outils de développement complets, pile
+gaming (Steam, Decky Loader), extensions GNOME, **PS5 Fedora Gaming Center** et **PS5
+Fedora Manager**. Elle publie dans la release `ps5-fedora-latest`.
 
-### Desktop — `fedora-desktop_edition.yaml` → 181 paquets
+### Workstation — `editions/fedora-workstation_gnome_edition.yaml` → `ps5-fedora-workstation_gnome_edition` (199 paquets)
 
-GNOME + applications + codecs + mobile + impression, **sans** l'outillage de
-développement (pas de `gcc`/`cmake`/`gdb`/`rpm-build`/`python3-pip`) ni la pile gaming.
-À choisir pour un poste de travail classique.
-
-### Dev — `fedora-dev_edition.yaml` → 189 paquets
-
-GNOME + toolchain complète (`gcc`, `gcc-c++`, `gdb`, `cmake`, `meson`, `ninja`,
-`autoconf`, `automake`, `libtool`, `rpm-build`, `python3-pip`, `python3-pyyaml`) et
-l'impression, **sans** gaming. À choisir pour compiler sur la console.
-
-### Gaming — `fedora-gaming_edition.yaml` → 176 paquets
-
-GNOME + Steam, Gamescope, MangoHud, GameMode, Mesa 32 bits, Decky Loader, sans la
-toolchain de développement. À choisir si la PS5 sert de console de jeu.
-
-### Test — `fedora-test_build.yaml` → 194 paquets
-
-Copie complète de la base sous un autre nom, utilisée pour tester une modification sans
-toucher à l'image ni aux archives de `ps5-fedora`.
-
-### Workstation — `fedora-workstation_gnome_edition.yaml` → 194 paquets
-
-La Fedora Workstation de référence sur PS5, dans un seul fichier : GNOME est installé par
-son groupe comps officiel `@workstation-product-environment` (comme KDE, Cinnamon ou
-Budgie utilisent le leur), avec un contrôle explicite que `gnome-shell` est bien présent.
-Par-dessus : Steam, Gamescope, MangoHud, GameMode, Mesa 32 bits, codecs RPM Fusion,
-Flathub, Balena Etcher, **PS5 Fedora Manager**, **PS5 Hardware Control** (interface
-PyQt6) et fan/boost activés au boot. C'est l'édition à choisir pour « la Workstation
-complète ».
+La Fedora Workstation de référence sur PS5 : GNOME est installé par son groupe comps
+officiel `@workstation-product-environment` (comme KDE, Cinnamon ou Budgie utilisent le
+leur), avec un contrôle explicite que `gnome-shell` est bien présent. Par-dessus : Steam,
+Gamescope, MangoHud, GameMode, Mesa 32 bits, codecs RPM Fusion, Flathub, Flatpark,
+Balena Etcher, extensions GNOME, **PS5 Fedora Manager**, **PS5 Fedora Gaming Center**,
+**PS5 Hardware Control** (interface PyQt6) et fan/boost activés au boot. C'est l'édition
+à choisir pour « la Workstation complète ».
 
 Ordre garanti pour le fan : `ps5-linux-tools` est compilé (`make`) puis son binaire est
 copié dans `/usr/local/sbin/ps5_control` en `post-packages` (son `install.sh` n'est pas
 utilisé : il lance `systemctl daemon-reload`/`enable --now`, impossible dans le chroot de
 construction). Le binaire existe donc avant que `post-files` n'active
-`ps5-performance.service` (`--fan on` puis `--boost on`) ; les deux étapes échouent
+`ps5fan.service` et `ps5boost.service` (`--fan on` et `--boost on`) ; les deux étapes échouent
 explicitement s'il manque. PS5 Hardware Control, dont l'installateur refuse de tourner en
 root, est installé en `post-files` en tant que `ps5` avec `--force`.
 
@@ -170,7 +163,7 @@ Détails utiles :
 **COSMIC** pour un bureau moderne proche de GNOME, **Sway/Miracle WM** pour du pavage
 i3-like, **Niri** pour du pavage défilant.
 
-## Famille X11 / Budgie (145 paquets listés)
+## Famille X11 / Budgie (148 paquets listés)
 
 Deux builds qui reprennent le socle de la famille Wayland (portals, GVfs,
 PipeWire/WirePlumber, Mesa, impression, toolchain, `gtk4`/`libadwaita`) en y ajoutant le
@@ -239,10 +232,7 @@ sudo reboot
 | Besoin | Édition |
 |---|---|
 | Le maximum d'applications GNOME | Base (`ps5-fedora`) |
-| Poste de travail GNOME sans outils de dev | Desktop |
-| Compiler / développer | Dev |
-| Jouer (Steam, MangoHud…) | Gaming |
-| Tester sans polluer la base | Test |
+| Fedora Workstation complète (GNOME comps) | Workstation |
 | Bureau Wayland non-GNOME | KDE, COSMIC, Sway, Niri ou Miracle WM |
 | Bureau X11 classique | Cinnamon |
 | Bureau Budgie (Wayland sous labwc) | Budgie |
@@ -271,13 +261,17 @@ Deux méthodes, décrites en détail dans [`editor_fr.md`](editor_fr.md) :
 
 1. **Éditeur graphique** (`python3 tools/edition_editor.py`) : cocher/décocher des
    paquets et des blocs `# --- … ---`, ajouter dépôts, paquets RPM, flatpaks, commandes
-   et scripts, puis enregistrer le YAML et régénérer `build.difference.md`.
-2. **À la main** : éditer le YAML. Les blocs de script sont repérés par leurs marqueurs
-   `# --- Titre ---` ; garder ces marqueurs permet à l'éditeur de continuer à les
-   reconnaître.
+   et scripts, puis enregistrer la source ; l'outil régénère le YAML final et
+   `build.difference.md`.
+2. **À la main** : éditer la source dans `distros/fedora-src/editions/` (ou
+   `common.yaml` pour le socle commun), puis régénérer avec
+   `python3 tools/assemble_fedora_yaml.py --validate`. Les blocs de script sont repérés
+   par leurs marqueurs `# --- Titre ---` ; garder ces marqueurs permet à l'éditeur de
+   continuer à les reconnaître.
 
-Après modification, `git push` sur `main` déclenche la reconstruction (sauf si le commit
-ne touche que `tools/**`, `**.md` ou `.gitignore`).
+Le workflow `sync-check.yml` vérifie que les YAML finaux restent synchronisés avec les
+sources. Après modification, `git push` sur `main` déclenche la reconstruction (sauf si le
+commit ne touche que `tools/**`, `doc/**`, `**.md` ou `.gitignore`).
 
 ## Limites connues
 

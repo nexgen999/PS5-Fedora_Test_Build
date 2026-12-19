@@ -1,23 +1,34 @@
 # PS5 Linux Image Builder
 
-Builds bootable Linux USB images for PlayStation 5 using Docker containers. Supports Ubuntu 26.04, Arch, CachyOS (Gamescope + Steam), Fedora (GNOME, KDE Plasma, Cinnamon, Budgie, COSMIC, Sway, Niri, Miracle WM), individually or as a multi-distro image with kexec switching.
+Builds bootable Linux USB images for PlayStation 5 using Docker containers. `main`
+builds the standard images with the official PS5 kernel: Fedora (10 editions), Ubuntu
+26.04 (Resolute) and Proxmox VE 8, plus the multi-distro image.
+
+Custom kernels (Docker/network options for Fedora, Ubuntu 26.04 and Proxmox VE 8) live on
+the `kernel` branch. The experimental Fedora GNOME image with Linux 7.3.9 and extra PS5
+patches lives on the `experimental` branch.
 
 ## Documentation
 
-Everything is available in French and English (`doc/README.md` is the index):
+Documentation is available in French and English (`doc/README.md` is the index):
 
+- [`doc/branches_fr.md`](doc/branches_fr.md) / [`doc/branches_en.md`](doc/branches_en.md) — the three branches (`main`, `kernel`, `experimental`), what lives where and the YAML sync check
 - [`doc/editions_fr.md`](doc/editions_fr.md) / [`doc/editions_en.md`](doc/editions_en.md) — every Fedora build: content, desktop/session, autologin, when to pick it, limits
-- [`doc/builder_fr.md`](doc/builder_fr.md) / [`doc/builder_en.md`](doc/builder_en.md) — how the builder works: kernel/rootfs/image stages, edition YAML anatomy, CI and releases
-- [`doc/editor_fr.md`](doc/editor_fr.md) / [`doc/editor_en.md`](doc/editor_en.md) — the graphical YAML editor: checkboxes, the additions tab, the build comparison
-- [`doc/ci_fr.md`](doc/ci_fr.md) / [`doc/ci_en.md`](doc/ci_en.md) — GitHub Actions: triggers, parallel matrix, kernel cache, artifacts, dated releases and pruning
-- [`doc/troubleshooting_fr.md`](doc/troubleshooting_fr.md) / [`doc/troubleshooting_en.md`](doc/troubleshooting_en.md) — symptom/ cause/ fix catalogue for builds, CI, YAML and the running PS5
-- [`doc/docker_runtipi-setup_full.md`](doc/docker_runtipi-setup_full.md) / [`doc/docker_runtipi-setup_full_en.md`](doc/docker_runtipi-setup_full_en.md) — Docker + Runtipi on the PS5: custom kernel, install, local domain, HTTPS certificate, daily commands, rollback
+- [`doc/builder_fr.md`](doc/builder_fr.md) / [`doc/builder_en.md`](doc/builder_en.md) — how the builder works: kernel/rootfs/image stages, Fedora source files, edition YAML anatomy, CI and releases
+- [`doc/editor_fr.md`](doc/editor_fr.md) / [`doc/editor_en.md`](doc/editor_en.md) — the graphical source editor: checkboxes, additions tab, build comparison
+- [`doc/ci_fr.md`](doc/ci_fr.md) / [`doc/ci_en.md`](doc/ci_en.md) — GitHub Actions: triggers, sync check, parallel matrix, kernel cache, artifacts, releases and pruning
+- [`doc/troubleshooting_fr.md`](doc/troubleshooting_fr.md) / [`doc/troubleshooting_en.md`](doc/troubleshooting_en.md) — symptom/cause/fix catalogue for builds, CI, YAML and the running PS5
+- [`doc/docker_runtipi-setup_full.md`](doc/docker_runtipi-setup_full.md) / [`doc/docker_runtipi-setup_full_en.md`](doc/docker_runtipi-setup_full_en.md) — Docker + Runtipi on the PS5 with the custom kernel from the `kernel` branch
 - [`doc/README.md`](doc/README.md) — documentation index and reading order
+
+The experimental build is documented in `doc/experimental_build_fr.md` on the
+`experimental` branch. The custom-kernel workflow and options live in `kernel-custom/`
+on the `kernel` branch.
 
 ## Prerequisites
 
 - Docker (with permission to run `--privileged` containers) — install as per your distro's instructions
-- ~30GB free disk space for Ubuntu, Arch, or CachyOS
+- ~30GB free disk space (16 GB image for Workstation GNOME)
 
 Once Docker is installed, add your user to the docker group and apply it without logging out:
 
@@ -29,117 +40,98 @@ newgrp docker
 ## Quick Start
 
 ```bash
-# Build a single Ubuntu 26.04 image
+# Build Ubuntu 26.04 (image: distros/ubuntu2604/image.yaml)
 ./build_image.sh --distro ubuntu2604
 
-OR
-
-# Build CachyOS (Arch-based, Gamescope + Steam Big Picture)
-./build_image.sh --distro cachyos
-
-OR
-
-OR
-
-# Build Fedora (base edition: distros/fedora/image.yaml)
+# Build the base Fedora edition (image: distros/fedora/image.yaml)
 ./build_image.sh --distro fedora
 
-OR
-
 # Build one Fedora edition (any YAML in distros/fedora/)
-./build_image.sh --distro fedora --variant fedora-gaming_edition
+./build_image.sh --distro fedora --variant fedora-kde_edition
 
-OR
+# Build Proxmox VE 8
+./build_image.sh --distro proxmox
 
-# Build a multi-distro image (ubuntu2604 + arch + cachyos)
+# Build the multi-distro image (ubuntu2604 + arch + cachyos)
 ./build_image.sh --distro all
 ```
 
-The script auto-clones the kernel source, applies PS5 patches, compiles, and builds the image. Subsequent runs reuse cached artifacts automatically. Press Ctrl+C at any time to abort cleanly.
+The script clones the kernel source, applies the PS5 patches, compiles, and builds the
+image. Subsequent runs reuse cached artifacts. Press Ctrl+C to abort cleanly.
 
 ## Flash to USB
 
 ```bash
-sudo dd if=output/ps5-ubuntu2604.img of=/dev/sdX bs=4M status=progress
+sudo dd if=output/ps5-fedora.img of=/dev/sdX bs=4M status=progress
 ```
 
 ## Options
 
 | Flag | Description | Default |
 |------|-------------|---------|
-| `--distro` | `ubuntu2604`, `arch`, `cachyos`, `fedora`, or `all` | `ubuntu2604` |
-| `--variant` | Edition YAML to build, i.e. `distros/<distro>/<variant>.yaml` (see [Fedora editions](#fedora-editions)) | `image` |
-| `--kernel` | Path to kernel source directory | auto-clone version selected by PS5 patch set |
+| `--distro` | `ubuntu2604`, `fedora`, `proxmox`, or `all` | `ubuntu2604` |
+| `--variant` | Edition YAML to build: `distros/<distro>/<variant>.yaml` (see [Fedora editions](#fedora-editions)) | `image` |
+| `--kernel` | Path to an already-cloned kernel source directory | auto-clone to `work/linux` |
 | `--img-size` | Disk image size in MB | `12000` (`16000` for Workstation GNOME, `32000` for `all`) |
 | `--clean` | Remove all cached build artifacts and start fresh | off |
 | `--kernel-only` | Build and package the kernel only, then exit | off |
-| `--patches-ref` | Branch, tag, or commit SHA for patches | `v1.2` |
+| `--patches-ref` | Branch, tag, or commit SHA for PS5 patches | `PATCHES_REF` in `build_image.sh` |
 
-## Caching
+## Fedora sources and generated YAML
 
-The build automatically skips stages that have already completed:
+Fedora images use a shared source tree:
 
-- **Kernel source** — reused if `work/linux/` exists
-- **Kernel packages** — reused if `.deb`/`.pkg.tar.zst` files exist in `linux-bin/`
-- **Root filesystem** — reused if chroot directories are populated
+- `distros/fedora-src/common.yaml` — common packages (`base`, `desktop` groups),
+  files, reusable script blocks (`{{block}}`) and default actions. A change here
+  applies to every Fedora edition.
+- `distros/fedora-src/common_gnome_extra.yml` — optional GNOME extras (GNOME
+  extensions, GDM autologin, Nautilus scripts, keyring unlock, Decky Loader). Included
+  by `image` and `fedora-workstation_gnome_edition` only.
+- `distros/fedora-src/editions/<edition>.yaml` — one small source file per edition
+  (image name/description, package groups, `packages_extra`/`packages_exclude`,
+  overrides and per-edition additions).
 
-Use `--clean` to wipe everything and rebuild from scratch. The build will also suggest `--clean` if a stage fails.
+`tools/assemble_fedora_yaml.py` combines them into the final YAML files in
+`distros/fedora/*.yaml`, which `build_image.sh` and the CI consume:
 
-## Build Output
-
-```
-PS5 Linux Image Builder
-=======================
-  Distro:       all
-                (ubuntu2604 arch cachyos)
-  Image size:   32000MB
-  Kernel src:   /path/to/work/linux
-
-Stages:
-  1. Kernel            cached
-  2. Root filesystem   build
-  3. Disk image        build
-
-Logs: /path/to/build.log
-
-  ✓ Kernel packages (cached)
-  ✓ Build image builder image
-  ⠹ Building arch rootfs
+```bash
+python3 -m pip install --user pyyaml       # once, if PyYAML is missing
+python3 tools/assemble_fedora_yaml.py --validate
+python3 tools/assemble_fedora_yaml.py --check --validate   # what sync-check.yml runs
 ```
 
-All verbose output goes to `build.log`. The terminal shows a spinner with live progress.
+The final YAML files stay tracked in git so local builds and the CI work without a
+separate assembly step. The `sync-check.yml` workflow fails if a final YAML is out of
+sync with its sources or if a generated script is invalid.
 
-## Distributions
-
-| Distro | Desktop | Kernel format | Init |
-|--------|---------|---------------|------|
-| Ubuntu 26.04 (Resolute) | GNOME | `.deb` | systemd |
-| Arch | Sway | `.pkg.tar.zst` | systemd |
-| CachyOS | Gamescope + Steam Big Picture (Arch + `[cachyos]` repo, no v3 migration in image build) | `.pkg.tar.zst` | systemd |
-| Fedora | GNOME (Wayland) | `.rpm` | systemd |
+All Fedora editions add the **Flatpark** Flatpak repository and install **PS5 Fedora
+Gaming Center** next to **PS5 Fedora Manager**. GNOME editions also preinstall the GNOME
+extensions from `common_gnome_extra.yml`: ArcMenu, Bluetooth Battery Monitor (active),
+Blur my Shell, Clipboard Indicator (active), Dash to Dock (active), Dhruva, EasyEffects
+Preset Selector (skipped if no compatible release), Just Perfection (active), Tiling
+Shell (active), Vitals (active), AppIndicator Support and GSConnect.
 
 ## Fedora editions
 
-Each build of `--distro fedora` is described by one YAML file in
-`distros/fedora/`. The image name is read from `image.name` inside that YAML,
-so every edition gets its own file and its own archives (all the editions built by
-one CI run are published together in a single release):
+Each build of `--distro fedora` is generated from `distros/fedora-src/editions/`. The
+image name is read from `image.name`, so every edition gets its own archives (all
+editions built by one CI run are published together in the `ps5-fedora-latest` release):
 
-| Edition | YAML | Image | Content |
-|---------|------|-------|---------|
-| Base | `image.yaml` | `ps5-fedora` | Full desktop build (reference edition, owns the GitHub *Latest* badge) |
-| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` | Fedora Workstation complete: GNOME from `@workstation-product-environment`, Steam/gamescope/mangohud, RPM Fusion codecs, Flathub, Etcher, PS5 Fedora Manager, PS5 Hardware Control, fan/boost ON | 
-| COSMIC | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` | COSMIC desktop (greetd/cosmic-greeter) instead of GNOME, same base: codecs, printing, mobile, dev tools, PS5 tools |
+| Edition | Source (`distros/fedora-src/editions/`) | Image | Content |
+|---------|-----------------------------------------|-------|---------|
+| Base | `image.yaml` | `ps5-fedora` | Full GNOME desktop build (reference edition) |
+| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` | Fedora Workstation complete: GNOME from `@workstation-product-environment`, Steam/gamescope/mangohud, RPM Fusion codecs, Flathub, Flatpark, Etcher, PS5 Fedora Manager, PS5 Fedora Gaming Center, PS5 Hardware Control, fan/boost ON |
+| COSMIC | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` | COSMIC desktop (greetd/cosmic-greeter) instead of GNOME |
 | KDE Plasma | `fedora-kde_edition.yaml` | `ps5-fedora-kde_edition` | Plasma 6 (Wayland) + KDE apps, SDDM with Wayland greeter |
 | Sway | `fedora-sway_edition.yaml` | `ps5-fedora-sway_edition` | Sway (tiling, wlroots) + Waybar/foot/rofi, SDDM Wayland greeter |
 | Niri | `fedora-niri_edition.yaml` | `ps5-fedora-niri_edition` | Niri (scrollable tiling) + Waybar/foot/fuzzel, SDDM Wayland greeter |
 | Miracle WM | `fedora-miraclewm_edition.yaml` | `ps5-fedora-miraclewm_edition` | Miracle WM (tiling on Mir) + Waybar, SDDM Wayland greeter |
-| Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | CLI/SSH console with autologin + first-boot menu to install any Fedora desktop (Workstation, KDE, Cinnamon…) and switch to graphical.target |
+| Cinnamon | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` | Cinnamon (X11) with LightDM autologin |
+| Budgie | `fedora-budgie_edition.yaml` | `ps5-fedora-budgie_edition` | Budgie (Wayland labwc or Xorg) with SDDM autologin |
+| Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | CLI/SSH console with autologin + first-boot menu to install any Fedora desktop and switch to `graphical.target` |
 
-The GNOME Desktop, Gaming, Dev and Test editions are set aside in
-`distros_test/fedora/` for now, so the complete Workstation build is the only GNOME
-edition built; moving those YAML files back into `distros/fedora/` is all it takes to
-build them again.
+Older GNOME Desktop, Gaming, Dev and Test YAML files are kept as archives in
+`distros_test/fedora/`; they are not discovered or built by the workflow.
 
 ```bash
 ./build_image.sh --distro fedora --variant fedora-minimal_setup
@@ -148,52 +140,57 @@ build them again.
 
 ### Adding a new edition
 
-1. Copy an existing YAML, e.g. `cp distros/fedora/fedora-dev_edition.yaml distros/fedora/fedora-my_edition.yaml`.
-2. Change `image.name` (that becomes the `.img`, the archives and the release tag prefix) and `image.description`, then edit the package list.
-3. Nothing else to wire: the CI lists `distros/fedora/*.yaml` and builds, compresses and publishes every file it finds. To also get a tickable entry in the manual *Run workflow* form, add a `type: boolean` input named after the YAML in `.github/workflows/build-image.yml`.
+1. Create `distros/fedora-src/editions/fedora-my_edition.yaml` from an existing source
+   and change `image.name`, `image.description`, groups, packages and blocks.
+2. Run `python3 tools/assemble_fedora_yaml.py --validate` (or save from the editor) to
+   regenerate `distros/fedora/`.
+3. Nothing else to wire: the CI lists and builds every `distros/fedora/*.yaml`. To also
+   get a tickable entry in the manual *Run workflow* form, add a `type: boolean` input
+   named after the YAML in `.github/workflows/build-image.yml`.
 
-`image.yaml` is also the edition used for the kernel-only job, so keep it as the base build.
+`image.yaml` is also the edition used for the kernel-only job, so keep it as the base
+build.
 
-Keep the runtime toolchain (`git`, `make`, `gcc`, `binutils`, `pkgconf`, `zlib-devel` — `m2_init.c` includes `<zlib.h>`) in editions that install `ps5-linux-tools` during the build, and `steam`/`gamescope`/`mangohud`/`gamemode` are installed from RPM Fusion in `post-packages` for the gaming editions.
+## Graphical edition editor
 
-## Éditeur graphique d'éditions
-
-`tools/edition_editor.py` lit `distros/fedora/image.yaml` et génère les autres YAML
-sans recopier les scripts à la main :
+`tools/edition_editor.py` reads the shared source and edits edition sources without
+copying scripts by hand:
 
 ```bash
-sudo dnf install python3-tkinter          # une seule fois (Debian/Ubuntu : python3-tk)
-python3 tools/edition_editor.py             # ouvre l'interface
-python3 tools/edition_editor.py --check     # liste les groupes/blocs lus, sans GUI
-python3 tools/edition_editor.py --difference  # régénère build.difference.md
+sudo dnf install python3-tkinter             # once (Debian/Ubuntu: python3-tk)
+python3 -m pip install --user pyyaml         # required for the sources
+python3 tools/edition_editor.py              # opens the GUI
+python3 tools/edition_editor.py --check      # lists groups/blocks without GUI
+python3 tools/edition_editor.py --difference # regenerates build.difference.md
 ```
 
-- onglet **Paquets & blocs** : chaque groupe de `image.yaml` est listé, on décoche ce qu'on ne veut pas (avec une recherche) ; chaque section `# --- … ---` des actions est une case à cocher. Les blocs `[commun]` (kernel, WiFi, fan/boost, ps5_control, manager, RPM Fusion, Flathub, grow-rootfs, SELinux, utilisateur, zram) restent toujours inclus ;
-- onglet **Ajouts** : pour enrichir une build avec ce qui n'existe pas dans `image.yaml` — dépôts supplémentaires, paquets RPM, applications Flatpak, commandes d'installation et scripts libres. Ordre d'exécution : dépôts → paquets → flatpaks → commandes (dans `post-packages`), puis scripts (fin de `post-files`) ;
-- **Enregistrer** écrit `distros/fedora/<nom>.yaml`, nommé d'après `image.name`, et régénère `build.difference.md` ; le workflow buildera et releasera automatiquement le fichier.
+- **Packages & blocks** tab: every package group is listed with a search field and
+  checkboxes; script blocks are ticked/unticked, common blocks are locked. Unticked
+  packages of shared groups are written to `packages_exclude`.
+- **Additions** tab: extra repositories, RPM packages, Flatpak apps, install commands
+  and free-form scripts. They are stored in `post_packages_extra` /
+  `post_files_extra` in the edition source.
+- **Save** writes the source in `distros/fedora-src/editions/` and regenerates the
+  final YAML in `distros/fedora/` plus `build.difference.md`. Generated YAML files are
+  refused as sources.
 
-### Comparatif des builds
-
-`build.difference.md` (racine du dépôt) est généré à chaque enregistrement ou via le
-bouton **Comparatif des builds**. Il contient : un tableau récapitulatif par build,
-le tableau des paquets présents/absents build par build, le tableau des blocs de script,
-et pour chaque édition la liste de ses ajouts (dépôts, paquets RPM, flatpaks, commandes,
-scripts) ainsi que les paquets retirés par rapport à la base.
-
-Charger une édition existante recharge ses cases. Si elle contient du script qui n'existe
-pas dans `image.yaml`, les blocs sont verrouillés et ce script est recopié tel quel :
-seuls les paquets, le nom et la description sont alors modifiables (rien n'est perdu).
+`build.difference.md` (repository root) is a comparison of all Fedora builds: summary,
+package/block tables, and per-edition additions/removals relative to the base.
 
 ## Releases
 
-One release per CI build, containing every edition that built:
+One fixed release per distribution, updated by every CI run:
 
-- tag: `ps5-<distro>-images-YYYY.MM.DD-HHMMSS` (UTC), e.g. `ps5-fedora-images-2026.11.24-020015`
-- assets: the 7z volumes of all the editions (`ps5-fedora.img.7z.001`, `ps5-fedora-kde_edition.img.7z.001`, ...)
-- body: a table of editions, then one section per image (description, kernel, patches, build date, volumes, SHA256) and the editions that failed, with a link to the run
-- nothing is overwritten: a new build creates a new release, older ones are untouched
-- the 5 newest releases are kept; older ones are pruned. Change `KEEP_RELEASES` in `.github/workflows/build-image.yml` to keep more.
-- releases created by the old per-edition scheme (`<image.name>-YYYY.MM.DD-HHMM`) are not pruned: delete them by hand once the new releases are verified.
+- tag: `ps5-<distro>-latest` (Fedora, Ubuntu 26.04, Proxmox VE 8)
+- assets: the 7z volumes of all editions built in the run (`ps5-fedora.img.7z.001`,
+  `ps5-fedora-kde_edition.img.7z.001`, ...)
+- body: a table of editions, one section per image (description, kernel, patches, build
+  date, volumes, SHA256) and any failed editions with a link to the run
+- old volumes that are no longer part of the build are removed; the 5 newest per-edition
+  dated releases from the old scheme are not touched and can be deleted by hand
+- custom-kernel pre-releases (`ps5-<distro>-kernel-custom`) are published from the
+  `kernel` branch; the experimental pre-release (`ps5-fedora-exp`) is published from the
+  `experimental` branch
 
 ## Multi-distro Image
 
@@ -214,6 +211,7 @@ Use `--kernel-only` to compile the PS5 kernel and produce installable packages w
 
 ```bash
 ./build_image.sh --kernel-only                                # .deb (default)
+./build_image.sh --kernel-only --distro fedora                # .rpm
 ./build_image.sh --kernel-only --distro all                   # .deb + .pkg.tar.zst
 ./build_image.sh --kernel-only --patches-ref main             # fetch from specific branch/tag
 ./build_image.sh --kernel-only --clean                        # wipe and rebuild from scratch
@@ -225,6 +223,9 @@ Output packages are written to `linux-bin/`. Install on a running PS5 Linux syst
 sudo dpkg -i linux-bin/linux-ps5_*.deb
 ```
 
+Custom kernels (with extra Docker/network options, side-by-side with `linux-ps5`) are
+built from the `kernel` branch; see `doc/docker_runtipi-setup_full.md`.
+
 ## PS5 Pro GPU Firmware
 
 The kernel package installs `ps5-stage-gpu-firmware.service`. It only acts on a PS5 Pro, when ps5-linux-loader has dumped the Viola GPU firmware (`viola_*.bin`) to `/boot/efi/lib/firmware/amdgpu/` and the kernel's amdgpu can load it. Then it:
@@ -234,27 +235,36 @@ The kernel package installs `ps5-stage-gpu-firmware.service`. It only acts on a 
 
 amdgpu uses the firmware from the next boot on. The service does nothing on other models, without the firmware, or on Batocera and SteamOS. Check it with `journalctl -u ps5-stage-gpu-firmware`.
 
-## Directory Layout
+## Repository Layout
 
 ```
 build_image.sh                  # Image builder (also supports --kernel-only)
+.github/workflows/              # deploy, Build Image, sync-check, watch, maintenance
 docker/
   kernel-builder/               # Kernel compilation container
+  kernel-builder-rpm/           # RPM packaging (Fedora)
   kernel-builder-arch/          # Repackages .deb kernel as .pkg.tar.zst
   image-builder/
     Dockerfile                  # Image building container (distrobuilder)
     entrypoint.sh               # Single-distro build logic
     entrypoint-multi.sh         # Multi-distro build logic
 distros/
+  fedora-src/                   # Fedora sources: common.yaml, common_gnome_extra.yml, editions/
+  fedora/                       # Generated Fedora YAML + shared files (cmdline, grow-rootfs)
   ubuntu2604/                   # Ubuntu 26.04 (Resolute)
-  arch/                         # Arch Linux
-  cachyos/                      # CachyOS repos + Gamescope/Steam
+  proxmox/                      # Proxmox VE 8
   shared/                       # Kernel postinst hooks (single + multi)
-boot/
-  cmdline.txt                   # Kernel cmdline template (__DISTRO__ placeholder)
-  vram.txt                      # VRAM allocation
-  kexec-{ubuntu2604,arch,cachyos}.sh
+distros_test/fedora/            # Archived GNOME test editions (not built)
+boot/                           # cmdline.txt, vram.txt, kexec scripts
+tools/
+  assemble_fedora_yaml.py       # Assembles distros/fedora-src -> distros/fedora
+  edition_editor.py             # Graphical source editor + build comparison
+doc/                            # Bilingual documentation and branch guides
 work/                           # Build artifacts (auto-created)
 linux-bin/                      # Compiled kernel packages
 output/                         # Final .img files
 ```
+
+Branches: `main` (this branch, standard builds) · `kernel` (three custom kernels) ·
+`experimental` (Fedora GNOME + patched Linux 7.3.9). See
+[`doc/branches_en.md`](doc/branches_en.md) / [`doc/branches_fr.md`](doc/branches_fr.md).

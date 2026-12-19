@@ -187,8 +187,9 @@ actions:
     SCRIPT
     chmod 0755 /usr/local/sbin/ps5-locale
 
-    # --- Flathub + Extension Manager ---
+    # --- Flathub, FlatPark + Extension Manager ---
     flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
+    flatpak remote-add --if-not-exists flatpark https://dl.flatpark.org/flatpak.flatpakrepo || true
     flatpak install -y --system flathub com.mattjakeman.ExtensionManager || true
 
     # --- Balena Etcher (paquet .deb officiel ; il n'est pas sur Flathub) ---
@@ -366,25 +367,41 @@ actions:
     EOF
 
     # --- Service systemd automatique pour Fan ON et Boost ON ---
-    cat > /etc/systemd/system/ps5-performance.service <<'EOF'
+    cat > /etc/systemd/system/ps5fan.service <<'EOF'
     [Unit]
-    Description=PS5 Fan Control and Boost Mode
-    After=multi-user.target
+    Description=Enable PS5 fan control
+    After=dev-icc.device
+    ConditionPathExists=/dev/icc
 
     [Service]
     Type=oneshot
     ExecStart=/usr/local/sbin/ps5_control --fan on
-    ExecStartPost=/usr/local/sbin/ps5_control --boost on
+    ExecStop=/usr/local/sbin/ps5_control --fan off
     RemainAfterExit=yes
 
     [Install]
     WantedBy=multi-user.target
     EOF
-    # ps5_control est compilé en post-packages : le service ne peut pas pointer
-    # vers un binaire absent.
+    cat > /etc/systemd/system/ps5boost.service <<'EOF'
+    [Unit]
+    Description=Enable PS5 boost mode
+    After=dev-mp1.device
+    ConditionPathExists=/dev/mp1
+
+    [Service]
+    Type=oneshot
+    ExecStart=/usr/local/sbin/ps5_control --boost on
+    ExecStop=/usr/local/sbin/ps5_control --boost off
+    RemainAfterExit=yes
+
+    [Install]
+    WantedBy=multi-user.target
+    EOF
+    # ps5_control a été compilé en post-packages, avant ces fichiers : les
+    # services fan/boost ne peuvent pas pointer vers un binaire absent.
     [ -x /usr/local/sbin/ps5_control ] \
-        || { echo "ERREUR: ps5_control absent pour ps5-performance.service"; exit 1; }
-    systemctl enable ps5-performance.service
+        || { echo "ERREUR: ps5_control absent pour les services ps5fan/ps5boost"; exit 1; }
+    systemctl enable ps5fan.service ps5boost.service
 
     # --- Noyau PS5 patché ---
     mkdir -p /boot/efi

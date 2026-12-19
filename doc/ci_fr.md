@@ -13,9 +13,12 @@ noyau et comment lire un run rouge.
 
 | Déclencheur | Fichier | Effet |
 |---|---|---|
-| Push sur `main` | `.github/workflows/trigger-builds.yml` (workflow `deploy`) | lance `build-image.yml`, sauf si le commit ne touche que `tools/**`, `**.md`, `.gitignore` |
+| Push sur `main` | `.github/workflows/trigger-builds.yml` (workflow `deploy`) | lance `build-image.yml`, sauf si le commit ne touche que `tools/**`, `doc/**`, `**.md`, `.gitignore` ou les workflows de maintenance |
+| Push sur `main`, `kernel`, `experimental` / PR vers `main` | `.github/workflows/sync-check.yml` | vérifie que `distros/fedora-src/` et `distros/fedora/` sont synchronisés (`assemble_fedora_yaml.py --check --validate`) et que `build_image.sh` passe `bash -n` |
 | Lancement manuel | Actions → **deploy** ou **Build Image** → *Run workflow* | formulaire avec cases à cocher (voir ci-dessous) |
 | Pull request étiquetée `run-ci` | `trigger-builds.yml` | construit la PR sans publier de release |
+| Push sur `kernel` | `kernel-custom.yml` (branche `kernel` uniquement) | construit les noyaux custom si leurs entrées ont changé |
+| Push sur `experimental` | `experimental-gnome.yml` (branche `experimental` uniquement) | construit l'image expérimentale et son noyau 7.3.9 |
 
 ### Formulaire de lancement manuel
 
@@ -42,8 +45,8 @@ editions ──► kernel ──► build (matrice) ──► publish ──► 
 
 | Job | Rôle | Détail |
 |---|---|---|
-| `editions` | découvre `distros/fedora/*.yaml` et applique la sélection du formulaire | produit la matrice JSON utilisée par `build` et `release` |
-| `kernel` | compile le noyau **une fois** par run | met le `.rpm` dans `kernel-pkg/`, publie l'artefact `kernel-rpm`, alimente le cache |
+| `editions` | assemble `distros/fedora-src/` puis découvre `distros/fedora/*.yaml` et applique la sélection du formulaire | produit la matrice JSON utilisée par `build` et `release` |
+| `kernel` | compile le noyau **une fois** par run | met le `.rpm` ou `.deb` dans `kernel-pkg/`, publie l'artefact `kernel-pkg-<distro>`, alimente le cache |
 | `build` | une entrée de matrice par édition | télécharge le `.rpm`, lance `build_image.sh`, vérifie l'image, la découpe en volumes 7z, publie les artefacts |
 | `publish` | crée **une** release datée pour tout le run | ne lit que les petits artefacts `meta-*` : tableau des éditions, notes par image, liste des éditions en échec |
 | `release` | une entrée de matrice par édition | télécharge les volumes de son édition et les ajoute à la release commune (`gh release upload`) |
@@ -108,50 +111,46 @@ Les volumes font 1,5 Gio pour rester sous la limite GitHub de 2 Gio par fichier.
 
 ## Releases
 
-**Une seule release par build**, pas une par édition : la page Releases reste lisible.
+**Une seule release fixe par distribution**, mise à jour à chaque build : la page Releases
+reste lisible et les liens de téléchargement ne changent jamais.
 
-- Tag : `ps5-<distro>-images-AAAA.MM.JJ-HHMMSS` en UTC, par exemple
-  `ps5-fedora-images-2026.11.24-020015`. Rien n'est écrasé : chaque run crée sa release.
-- Assets : les volumes 7z de **toutes** les éditions construites (`ps5-fedora.img.7z.001`,
-  `ps5-fedora-kde_edition.img.7z.001`, …). Les noms d'image étant uniques par édition,
-  aucun volume n'écrase un autre.
-- Le corps contient un tableau (édition, image, nombre de volumes), puis une section par
-  image : description du YAML, version du noyau, lien vers le commit de patches, date de
-  build, liste des volumes et checksums SHA256. Les éditions en échec y sont listées avec
-  un lien vers le run.
-- La release est créée vide par `publish`, puis les jobs `release` y ajoutent leurs volumes
+- Tag : `ps5-<distro>-latest` (`ps5-fedora-latest`, `ps5-ubuntu2604-latest`,
+  `ps5-proxmox-latest`). Le corps et les volumes sont remplacés à chaque run.
+- Assets : les volumes 7z de **toutes** les éditions construites dans le run
+  (`ps5-fedora.img.7z.001`, `ps5-fedora-kde_edition.img.7z.001`, …). Les anciens volumes
+  qui ne font plus partie de la build sont supprimés.
+- Le corps contient un tableau (édition, bureau, build, taille, volumes), puis une section
+  par image : description du YAML, version du noyau, lien vers le commit de patches, date
+  de build, liste des volumes et checksums SHA256. Les éditions en échec y sont listées
+  avec un lien vers le run.
+- La release est mise à jour par `publish`, puis les jobs `release` y ajoutent leurs volumes
   en parallèle (`gh release upload --clobber`) : la release se remplit pendant le run.
-- Badge **Latest** : toujours la release la plus récente du run (`--latest`).
-- `KEEP_RELEASES: '5'` : seules les 5 releases datées les plus récentes sont conservées ;
-  les plus anciennes sont supprimées (release + tag).
-- Les anciennes releases **par édition** (tags `<image.name>-AAAA.MM.JJ-HHMM`) ne sont pas
-  touchées par l'élagage : elles peuvent être supprimées à la main une fois les nouvelles
-  releases vérifiées.
+- Le job `release-prune` supprime les anciennes releases datées du schéma
+  `ps5-<distro>-images-AAAA.MM.JJ-HHMMSS`. Les releases **par édition** de l'ancien schéma
+  (`<image.name>-AAAA.MM.JJ-HHMM`) ne sont pas touchées : les supprimer à la main une fois
+  vérifiées.
 - La récupération d'une archive demande **tous** les volumes, puis extraction du `.001` :
 
 ```bash
 7z x ps5-fedora-kde_edition.img.7z.001
 ```
 
-## Noyaux custom
+## Noyaux custom et build expérimentale (autres branches)
 
-`kernel-custom.yml` publie un noyau par distribution, avec les options Docker et réseau de
-[`../kernel-custom/netfilter.config`](../kernel-custom/netfilter.config) :
+`main` ne contient que les images standard et le noyau PS5 officiel. Les deux workflows
+spécialisés vivent sur leurs branches dédiées (voir [`branches_fr.md`](branches_fr.md)) :
 
-| Release (pré-release, tag fixe) | Asset |
-|---|---|
-| `ps5-fedora-kernel-custom` | `ps5-fedora-kernel-custom.rpm` |
-| `ps5-ubuntu2604-kernel-custom` | `ps5-ubuntu2604-kernel-custom.deb` |
-| `ps5-proxmox-kernel-custom` | `ps5-proxmox-kernel-custom.deb` |
+- **`kernel`** : `kernel-custom.yml` publie les trois noyaux custom (options Docker et
+  réseau de `kernel-custom/netfilter.config`) dans les pré-releases
+  `ps5-fedora-kernel-custom`, `ps5-ubuntu2604-kernel-custom` et
+  `ps5-proxmox-kernel-custom`. `kernel-custom/plan.sh` compare l'empreinte des entrées
+  (config, commit des patches PS5, recettes) à celle publiée dans la release (asset
+  `BUILD_INFO`) : rien n'est recompilé quand tout est à jour.
+- **`experimental`** : `experimental-gnome.yml` construit l'image Fedora GNOME avec
+  Linux 7.3.9 et ses patchs, publiée dans la pré-release `ps5-fedora-exp`.
 
-- `trigger-builds.yml` appelle ce workflow à chaque build d'images ; il se déclenche aussi
-  seul quand `kernel-custom/**` ou une recette de packaging change.
-- `kernel-custom/plan.sh` compare l'empreinte des entrées (config, commit des patches PS5,
-  recettes) à celle publiée dans la release (asset `BUILD_INFO`). Rien n'est recompilé
-  quand tout est à jour ; un lancement manuel avec `force` passe outre.
-- Les tags fixes ne bougent jamais : un lien de téléchargement reste valable. Ce sont des
-  pré-releases, donc le badge *Latest* reste la release des images.
-- L'élagage des releases ne les touche pas : son filtre exige `-images-` suivi d'une date.
+Ces releases utilisent des tags fixes et sont des pré-releases : le badge *Latest* reste
+sur les releases d'images de `main`. L'élagage des releases de `main` ne les touche pas.
 
 ## Permissions et secrets
 
@@ -168,7 +167,8 @@ Les volumes font 1,5 Gio pour rester sous la limite GitHub de 2 Gio par fichier.
 | Reconstruire une édition sans case à cocher | *Run workflow* → `variant: fedora-mon_nouveau_yaml` |
 | Tout reconstruire | *Run workflow* avec « Tout construire » coché (défaut), ou pousser un commit sur `distros/**` |
 | Exclure une édition d'un run complet | « Tout construire » coché + `skip_editions: fedora-test_build` |
-| Ajouter une édition | créer `distros/fedora/<nom>.yaml` et pousser : découverte, build et publication dans la release du run sont automatiques (ajouter une case au formulaire pour pouvoir la cocher) |
+| Ajouter une édition | créer `distros/fedora-src/editions/<nom>.yaml`, régénérer `distros/fedora/<nom>.yaml` avec `python3 tools/assemble_fedora_yaml.py --validate`, puis pousser : découverte, build et publication sont automatiques (ajouter une case au formulaire pour pouvoir la cocher) |
+| Vérifier la synchronisation des YAML | `python3 tools/assemble_fedora_yaml.py --check --validate` (ou le workflow `Sync check`) |
 | Renommer une image | changer `image.name` dans le YAML : nouveaux noms d'archives et nouveaux assets (les anciennes releases restent) |
 | Annuler un run | bouton *Cancel* : les jobs en cours sont interrompus, la release ne contient que les volumes déjà uploadés |
 | Suivre un run | onglet *Summary* : éditions sélectionnées, résumé par édition en échec, liens vers les artefacts |

@@ -9,3 +9,6 @@ build.log
 patches.diff
 __pycache__/
 *.pyc
+
+# Sauvegarde locale (non versionnée)
+/backup/
