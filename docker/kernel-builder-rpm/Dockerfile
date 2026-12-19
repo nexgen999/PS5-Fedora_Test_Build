@@ -10,6 +10,7 @@ WORKDIR /out/staging
 
 COPY docker/kernel-builder-rpm/build.sh /build.sh
 COPY docker/kernel-builder-rpm/linux-ps5.spec /linux-ps5.spec
+COPY docker/kernel-builder-rpm/linux-ps5-experimental.spec /linux-ps5-experimental.spec
 RUN chmod +x /build.sh
 
 CMD ["/build.sh"]

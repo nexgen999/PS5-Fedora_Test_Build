@@ -11,10 +11,24 @@ fi
 
 # Determine version from staged modules directory
 KVER=$(ls /out/staging/lib/modules/)
-PKGNAME="linux-ps5"
-VERSION=${KVER%%-*}
 
-echo "==> Packaging kernel $KVER as rpm"
+# CUSTOM=experimental construit le noyau experimental de fedora-exp
+# (Linux 7.3.9 + patchs Bazzite), avec un nom de paquet et un spec distincts
+# pour ne jamais remplacer linux-ps5.
+if [ "${CUSTOM:-0}" = experimental ]; then
+    PKGNAME="linux-ps5-experimental"
+    SPEC=/linux-ps5-experimental.spec
+    VERSION=${KVER%%-*}
+    RELEASE=1
+else
+    PKGNAME="linux-ps5"
+    SPEC=/linux-ps5.spec
+    VERSION=${KVER%%-*}
+    RELEASE=1
+fi
+RPMFILE="${PKGNAME}-${VERSION}-${RELEASE}.x86_64.rpm"
+
+echo "==> Packaging kernel $KVER as rpm ($RPMFILE)"
 
 RPMROOT=$(mktemp -d)
 STAGE="$RPMROOT/stage"
@@ -56,8 +70,13 @@ rpmbuild -bb \
     --define "stagedir $STAGE" \
     --define "kver $KVER" \
     --define "ver $VERSION" \
-    /linux-ps5.spec
+    --define "rel $RELEASE" \
+    "$SPEC"
 
-cp "$RPMROOT/rpmbuild/RPMS/x86_64/${PKGNAME}-${VERSION}-1.x86_64.rpm" /out/
+cp "$RPMROOT/rpmbuild/RPMS/x86_64/${RPMFILE}" /out/ || {
+    echo "ERROR: rpmbuild did not produce ${RPMFILE}"
+    ls -R "$RPMROOT/rpmbuild/RPMS" || true
+    exit 1
+}
 
-echo "==> Done: /out/${PKGNAME}-${VERSION}-1.x86_64.rpm"
+echo "==> Done: /out/${RPMFILE}"

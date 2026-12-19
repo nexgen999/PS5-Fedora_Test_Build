@@ -6,6 +6,36 @@ set -e
 # Clean host-built tool artifacts that may reference wrong include paths
 make -C tools/objtool clean 2>/dev/null || true
 
+# Optional extra options (experimental kernel build). /extra-config lists one
+# CONFIG_X=y|m|n or CONFIG_X="string" per line; the base kernel build never
+# mounts it, so its config is unchanged.
+if [ -s /extra-config ]; then
+    echo "=== Applying extra kernel config ==="
+    while IFS= read -r line; do
+        case "$line" in ''|'#'*) continue ;; esac
+        opt=${line%%=*}
+        val=${line#*=}
+        case "$opt" in CONFIG_*) name=${opt#CONFIG_} ;; *) echo "  ignored: $line"; continue ;; esac
+        # Nombre (entier, negatif possible) : --set-val, pas --set-str.
+        if [[ "$val" =~ ^-?[0-9]+$ ]]; then
+            scripts/config --set-val "$name" "$val"
+            echo "  $opt=$val"
+            continue
+        fi
+        case "$val" in
+            y) scripts/config --enable  "$name" ;;
+            m) scripts/config --module  "$name" ;;
+            n) scripts/config --disable "$name" ;;
+            *)
+                val=${val%\"}
+                val=${val#\"}
+                scripts/config --set-str "$name" "$val"
+                ;;
+        esac
+        echo "  $opt=$val"
+    done < /extra-config
+fi
+
 make olddefconfig
 make -j"$(nproc)" bzImage modules
 
@@ -17,6 +47,52 @@ mkdir -p /out/staging/boot
 cp arch/x86/boot/bzImage /out/staging/boot/
 cp System.map             /out/staging/
 cp .config                /out/staging/
+
+# An experimental build must really contain the options it was asked for. A required
+# option that Kconfig dropped fails the build; options after the "optional"
+# marker only print a warning.
+if [ -s /extra-config ]; then
+    echo "=== Verifying extra kernel config ==="
+    optional=0
+    missing=0
+    warned=0
+    while IFS= read -r line; do
+        case "$line" in
+            ''|'#'*)
+                case "$line" in
+                    *[Oo]ptionnel*|*optional*) optional=1 ;;
+                    *[Oo]bligatoire*|*required*) optional=0 ;;
+                esac
+                continue
+                ;;
+        esac
+        opt=${line%%=*}
+        want=${line#*=}
+        want=${want%\"}
+        want=${want#\"}
+        got=$(sed -n "s/^${opt}=//p" .config | head -1)
+        got=${got%\"}
+        got=${got#\"}
+        [ -n "$got" ] || got="not set"
+        # Une option desactivee s'ecrit « # CONFIG_X is not set » dans .config :
+        # « not set » vaut n.
+        [ "$want" = "n" ] && [ "$got" = "not set" ] && continue
+        [ "$got" = "$want" ] && continue
+        if [ "$optional" = 1 ]; then
+            echo "  optional, not built: $opt (wanted $want, got $got)"
+            warned=$((warned + 1))
+        else
+            echo "  MISSING: $opt (wanted $want, got $got)"
+            missing=$((missing + 1))
+        fi
+    done < /extra-config
+    [ "$warned" -eq 0 ] || echo "=== $warned optional option(s) not built ==="
+    if [ "$missing" -ne 0 ]; then
+        echo "ERROR: the built kernel dropped $missing required option(s)"
+        exit 1
+    fi
+    echo "=== Extra kernel config verified ==="
+fi
 
 make modules_install INSTALL_MOD_PATH=/out/staging INSTALL_MOD_STRIP=1
 
@@ -49,7 +125,12 @@ PS5_MW=/tmp/ps5-linux-mwifiex
 NXP_MW=/tmp/nxp-mwifiex
 rm -rf "$PS5_MW" "$NXP_MW"
 git clone "$MWIFIEX_REPO" "$PS5_MW"
-git -C "$PS5_MW" checkout "$MWIFIEX_REF" 2>/dev/null || true
+if [ "${EXPERIMENTAL:-0}" = 1 ]; then
+    # Experimental kernel: pinned Wi-Fi driver, like ps5-bazzite-deck.
+    git -C "$PS5_MW" checkout -q "$MWIFIEX_REF"
+else
+    git -C "$PS5_MW" checkout "$MWIFIEX_REF" 2>/dev/null || true
+fi
 git clone --depth 1 --branch "$MWIFIEX_NXP_REF" "$MWIFIEX_NXP_REPO" "$NXP_MW"
 git -C "$NXP_MW" apply "$PS5_MW/ps5-iw620.patch"
 git -C "$NXP_MW" apply "$PS5_MW/ps5-iw620-cmd-timeout-recover.patch"
@@ -62,6 +143,15 @@ git -C "$NXP_MW" apply "$PS5_MW/ps5-iw620-tx-min128.patch"
 git -C "$NXP_MW" apply "$PS5_MW/ps5-iw620-tx-priority.patch"
 git -C "$NXP_MW" apply "$PS5_MW/ps5-iw620-fresh-fw.patch"
 git -C "$NXP_MW" apply "$PS5_MW/ps5-iw620-no-tdls.patch"
+if [ "${EXPERIMENTAL:-0}" = 1 ]; then
+    # Extra Wi-Fi patches of ps5-bazzite-deck (same order as their kernel/build.sh):
+    # resume after rest + the three patches copied into /ps5-linux-patches.
+    git -C "$NXP_MW" apply "$PS5_MW/ps5-iw620-rest-resume.patch"
+    for p in ps5-iw620-c1-qos.patch ps5-iw620-roc-bounded-wait.patch \
+             ps5-iw620-txpower-bounded-wait.patch; do
+        git -C "$NXP_MW" apply "/ps5-linux-patches/$p"
+    done
+fi
 
 # Build against the kernel source we just built (out-of-tree build needs
 # the in-tree build dir, not just headers; same as install-extmod-build).
@@ -84,6 +174,16 @@ options moal fw_name=nxp/pcieuartiw620_combo_v1.bin pcie_int_mode=1 drv_mode=1 c
 # Follow the AP country. The moal defaults ignore it.
 options moal country_ie_ignore=0 beacon_hints=0
 MPCONF
+
+if [ "${EXPERIMENTAL:-0}" = 1 ]; then
+    # Experimental kernel: power saving off, like ps5-bazzite-deck. With
+    # ps_mode=2 (moal.conf) the driver went into reset loops under load.
+    # ps5-experimental.conf sorts after moal.conf, so its option wins.
+    cat > /out/staging/etc/modprobe.d/ps5-experimental.conf <<'MPCONF'
+# Experimental kernel (ps5-bazzite-deck recipe): Wi-Fi power saving off.
+options moal ps_mode=0
+MPCONF
+fi
 
 # Rebuild module index so modprobe moal works without depmod -a post-install.
 depmod -b /out/staging "$KVER"
