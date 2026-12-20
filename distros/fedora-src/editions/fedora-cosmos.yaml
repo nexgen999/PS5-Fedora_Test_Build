@@ -1,0 +1,167 @@
+# Fedora serveur Cosmos Cloud preinstalle (console + SSH, sans bureau) pour PS5.
+# Docker, noyau custom, DHCP automatique et Cosmos Cloud installe et lance au boot.
+includes:
+- apps_common.yml
+package_groups:
+- base
+image:
+  name: ps5-fedora-cosmos
+  description: Fedora PS5 Cosmos Cloud server - console + SSH, Docker and Cosmos Cloud preinstalled and started at boot, custom PS5 kernel (netfilter/Docker), automatic DHCP, web interface on http://<IP>
+packages_extra:
+- fuse
+- fuse3
+- samba
+- avahi-tools
+packages_exclude:
+- xorg-x11-server-Xwayland
+- libinput
+actions:
+- trigger: post-packages
+  action: |-
+    #!/bin/bash
+    set -eux
+
+    {{app_base_services}}
+
+    {{app_console}}
+
+    {{ps5_linux_tools}}
+
+    {{app_docker}}
+
+    {{firmware_amd}}
+
+    {{app_extra_packages}}
+- trigger: post-files
+  action: |-
+    #!/bin/bash
+    set -eux
+
+    {{grow_rootfs}}
+
+    {{selinux}}
+
+    {{default_user}}
+
+    {{app_tools}}
+
+    {{app_shell}}
+
+    {{app_motd}}
+
+    {{zram}}
+
+    {{no_sleep}}
+
+    {{no_sleep_end}}
+
+    {{fan_boost}}
+
+    {{custom_kernel_rpm}}
+
+    {{app_custom_kernel}}
+
+    {{internal_wifi}}
+
+    {{app_network}}
+
+    {{app_console_getty}}
+
+    {{app_install}}
+blocks:
+  app_extra_packages: |-
+    # --- Dependances optionnelles de Cosmos Cloud ---
+    # snapraid et mergerfs servent au stockage fusionne ; l'image demarre
+    # meme s'ils manquent. mergerfs est pris dans la derniere release Fedora
+    # (le script officiel de Cosmos pointe encore vers un fc39 disparu).
+    dnf install -y --skip-unavailable snapraid || true
+    if ! command -v mergerfs >/dev/null 2>&1; then
+        dnf install -y --skip-unavailable \
+            https://github.com/trapexit/mergerfs/releases/download/2.42.0/mergerfs-2.42.0-1.fc44.x86_64.rpm \
+            || echo "AVERTISSEMENT: mergerfs non installe (optionnel pour Cosmos)"
+    fi
+  app_motd: |-
+    # --- Accueil ---
+    install -d /etc/ps5
+    printf 'cosmos\n' > /etc/ps5/server-app
+    cat > /etc/ps5/motd <<'EOF'
+    ==============================================================
+      PS5 Fedora - serveur Cosmos Cloud (console / SSH)
+    ==============================================================
+      Utilisateur : ps5     mot de passe : ps5     sudo : sans mot de passe
+
+      Interface     : http://<IP>  (Cosmos Cloud demarre tout seul au boot)
+      Etat Cosmos   : sudo systemctl status CosmosCloud
+      Logs Cosmos   : sudo journalctl -u CosmosCloud -n 80 --no-pager
+                      ou : sudo tail -n 80 /var/lib/cosmos/cosmos.log
+      Conteneurs    : docker ps
+      Reseau        : sudo ps5-net (IP fixe / DHCP)   nmtui pour le Wi-Fi
+      Mises a jour  : sudo ps5-update
+      Etat serveur  : ps5-status
+      Journaux      : ps5-logs [docker|web|boot|service]
+      Sauvegarde    : sudo ps5-backup
+      Eteindre      : sudo poweroff   (si bloque : sudo poweroff -f)
+    EOF
+    chmod 0644 /etc/ps5/motd
+  app_install: |-
+    # --- Cosmos Cloud preinstalle ---
+    # Telechargement de la derniere release officielle (meme zip que
+    # cosmos-cloud.io/get.sh), sans le script d'installation qui echoue sur
+    # Fedora a cause de mergerfs fc39. Le service CosmosCloud est cree ici
+    # et lance au demarrage.
+    COSMOS_DIR=/opt/cosmos
+    install -d -m 0755 "$COSMOS_DIR"
+    COSMOS_VER=$(curl -fsSL --retry 5 "https://api.github.com/repos/azukaar/Cosmos-Server/releases/latest" \
+        | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)
+    if [ -z "$COSMOS_VER" ]; then
+        # Repli sans l'API GitHub (limite de requetes) : redirection de /releases/latest.
+        COSMOS_VER=$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
+            "https://github.com/azukaar/Cosmos-Server/releases/latest" | sed 's|.*/tag/||')
+    fi
+    [ -n "$COSMOS_VER" ] || { echo "ERREUR: version Cosmos introuvable"; exit 1; }
+    ZIP_FILE="cosmos-cloud-${COSMOS_VER#v}-amd64.zip"
+    curl -fL --retry 5 --retry-delay 3 -o "$COSMOS_DIR/$ZIP_FILE" \
+        "https://github.com/azukaar/Cosmos-Server/releases/download/$COSMOS_VER/$ZIP_FILE"
+    curl -fL --retry 5 --retry-delay 3 -o "$COSMOS_DIR/$ZIP_FILE.md5" \
+        "https://github.com/azukaar/Cosmos-Server/releases/download/$COSMOS_VER/$ZIP_FILE.md5"
+    ( cd "$COSMOS_DIR" && md5sum -c "$ZIP_FILE.md5" )
+    ( cd "$COSMOS_DIR" && unzip -o -q "$ZIP_FILE" )
+    rm -f "$COSMOS_DIR/$ZIP_FILE" "$COSMOS_DIR/$ZIP_FILE.md5"
+    # Le zip contient un dossier cosmos-cloud-<version>/ : on met son contenu a la racine.
+    for d in "$COSMOS_DIR"/cosmos-cloud-*; do
+        [ -d "$d" ] || continue
+        cp -a "$d"/. "$COSMOS_DIR"/
+        rm -rf "$d"
+    done
+    chmod 0755 "$COSMOS_DIR/start.sh" "$COSMOS_DIR/cosmos" "$COSMOS_DIR/cosmos-launcher" 2>/dev/null || true
+    [ -x "$COSMOS_DIR/cosmos" ] && [ -x "$COSMOS_DIR/start.sh" ] \
+        || { echo "ERREUR: installation Cosmos incomplete"; exit 1; }
+    echo "Cosmos Cloud $COSMOS_VER installe dans $COSMOS_DIR"
+
+    cat > /etc/sysconfig/CosmosCloud <<'EOF'
+    COSMOS_HTTP_PORT=80
+    COSMOS_HTTPS_PORT=443
+    EOF
+    chmod 0644 /etc/sysconfig/CosmosCloud
+
+    cat > /etc/systemd/system/CosmosCloud.service <<'EOF'
+    [Unit]
+    Description=Cosmos Cloud service
+    ConditionFileIsExecutable=/opt/cosmos/start.sh
+    Wants=network-online.target docker.service
+    After=network-online.target ps5-network-setup.service docker.service
+
+    [Service]
+    StartLimitInterval=10
+    StartLimitBurst=5
+    ExecStart=/opt/cosmos/start.sh
+    WorkingDirectory=/opt/cosmos
+    Restart=always
+    RestartSec=2
+    EnvironmentFile=-/etc/sysconfig/CosmosCloud
+
+    [Install]
+    WantedBy=multi-user.target
+    EOF
+    chmod 0644 /etc/systemd/system/CosmosCloud.service
+    systemctl enable CosmosCloud.service

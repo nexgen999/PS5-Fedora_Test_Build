@@ -26,7 +26,8 @@ lands in **a single release**. The image name and archive names come from `image
 | Cinnamon | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` | 148 | Cinnamon (X11) | LightDM + autologin |
 | Budgie | `fedora-budgie_edition.yaml` | `ps5-fedora-budgie_edition` | 148 | Budgie (Wayland labwc, Xorg available) | SDDM + autologin |
 | Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 72 | none at first (CLI + desktop installer menu) | console (autologin) / SSH |
-| Server | `fedora-server_setup.yaml` | `ps5-fedora-server_setup` | 69 | none (console + SSH server) | console (autologin) / SSH |
+| Runtipi | `fedora-runtipi.yaml` | `ps5-fedora-runtipi` | 71 | none (console + SSH server) | console (autologin) / SSH |
+| Cosmos Cloud | `fedora-cosmos.yaml` | `ps5-fedora-cosmos` | 75 | none (console + SSH server) | console (autologin) / SSH |
 
 Package counts are what the **final YAML lists** (what [`build.difference.md`](../build.difference.md)
 shows); they include the shared `common.yaml` packages and the `common_gnome_extra.yml`
@@ -60,7 +61,7 @@ Present in **every** Fedora image, whatever the edition:
   `bash-completion`.
 - Every session is **Wayland**; there is no full X11 session.
 
-Shared by all **except `minimal_setup` and `server_setup`**:
+Shared by all **except `minimal_setup`, `runtipi` and `cosmos`**:
 
 - RPM Fusion free + nonfree and codecs (`ffmpeg`, `gstreamer1-plugins-bad-freeworld`,
   `gstreamer1-plugins-ugly`), **Flathub** and **Flatpark** Flatpak repositories, Balena
@@ -208,33 +209,35 @@ sudo ps5-desktop-setup --install workstation-product-environment
 sudo reboot
 ```
 
-## Server — `fedora-server_setup.yaml` → 69 packages
+## Application servers — `fedora-runtipi.yaml` (71 packages) and `fedora-cosmos.yaml` (75 packages)
 
-Desktop-less server image (`ps5` console + SSH), meant for Runtipi or Cosmos Cloud. It
-keeps the Minimal base without the Xorg stack: console on `ttyTitania0` (`ps5` autologin,
-`Ctrl+Alt+F2`), NetworkManager + automatic DHCP at boot (`ps5-network-setup`, log in
-`/var/log/ps5-network.log`), `nmtui`, chrony, SSH, **custom PS5 kernel** (Docker/network
-options from the `kernel` branch, downloaded from the fixed-tag pre-release
-`ps5-fedora-kernel-custom`), fan/boost ON, internal WiFi, zram, grow-rootfs, SELinux
-disabled and sleep disabled. Graphically it keeps only Mesa/Vulkan/VA-API
-(`mesa-dri-drivers`, `mesa-libEGL`, `mesa-libGL`, `mesa-vulkan-drivers`,
-`mesa-va-drivers`, `vulkan-tools`, `libva`, `libva-utils`, `mesa-libgbm`) for hardware
-transcoding, with no Xorg server. Docker (`docker-ce`) and the Compose plugin are
-preinstalled from the official repository; the `docker` service is enabled and `ps5` is
-added to the `docker` group.
+Two ready-to-use server images, without a desktop (`ps5` console + SSH), to flash and
+use directly. They share `distros/fedora-src/apps_common.yml`: console on `ttyTitania0`
+(`ps5` autologin, `Ctrl+Alt+F2`), NetworkManager + automatic DHCP at boot
+(`ps5-network-setup`, log in `/var/log/ps5-network.log`), `nmtui`, chrony, SSH,
+**custom PS5 kernel** (Docker/network options from the `kernel` branch, downloaded from
+the fixed-tag pre-release `ps5-fedora-kernel-custom`), fan/boost ON, internal WiFi, zram,
+grow-rootfs, SELinux disabled, sleep disabled, and Docker (`docker-ce` + Compose plugin,
+`docker` service enabled, `ps5` in the `docker` group). If the Docker repository has no
+packages for the current Fedora, it retries with Fedora 44. Graphically only
+Mesa/Vulkan/VA-API and `libva` remain (hardware transcoding), with no Xorg server. There
+is no interactive menu: at login the welcome screen shows the IP address and the useful
+commands (`sudo ps5-net`, `sudo ps5-update`, `ps5-status`, `ps5-logs [docker|web|boot|service]`,
+`sudo ps5-backup`, `sudo poweroff`).
 
-On first login the `ps5-server-setup` menu (whiptail, plain-text fallback) offers:
-install **Runtipi** (official script `https://setup.runtipi.io`, in `/root/runtipi`) or
-**Cosmos Cloud** (official script `https://cosmos-cloud.io/get.sh`, `CosmosCloud`
-service) — both use ports 80/443, so the menu warns when the other app is already
-installed. It also handles networking (status, static IP, back to DHCP, `nmtui`), Fedora
-updates (`dnf upgrade --refresh`, no automatic reboot), server status, logs, backup
-(`/var/backups/ps5`), reboot and power off.
+- **`fedora-runtipi.yaml` → `ps5-fedora-runtipi`**: Runtipi is already installed
+  (`/opt/runtipi/runtipi-cli`, downloaded from the official release) and started at boot
+  by `ps5-runtipi.service` after the network and Docker. On first boot it pulls its Docker
+  images, then the UI answers on `http://<IP>`.
+- **`fedora-cosmos.yaml` → `ps5-fedora-cosmos`**: Cosmos Cloud is already installed in
+  `/opt/cosmos` (latest official release verified by MD5) and started at boot by
+  `CosmosCloud.service` on ports 80/443 (`/etc/sysconfig/CosmosCloud`), with `fuse`,
+  `fuse3`, `samba`, `avahi-tools` and, when available, `snapraid` and `mergerfs` added.
+  The official `cosmos-cloud.io/get.sh` script is not run on first boot: it fails on
+  Fedora because the `mergerfs` fc39 package is gone. The UI answers on `http://<IP>`;
+  logs: `sudo journalctl -u CosmosCloud` or `/var/lib/cosmos/cosmos.log`.
 
-Preinstalled commands: `sudo ps5-net` (status, static IP, back to DHCP), `sudo ps5-update`,
-`ps5-status`, `ps5-logs [service]`, `sudo ps5-backup` and `sudo ps5-server-setup` (menu,
-shown again on first login; `--reset` re-arms it). WiFi is configured with `nmtui` or
-`sudo nmcli device wifi connect <SSID>`.
+WiFi is configured with `nmtui` or `sudo nmcli device wifi connect <SSID>`.
 
 ## One-line chooser
 
@@ -245,7 +248,8 @@ shown again on first login; `--reset` re-arms it). WiFi is configured with `nmtu
 | Non-GNOME Wayland desktop | KDE, COSMIC, Sway, Niri or Miracle WM |
 | Classic X11 desktop | Cinnamon |
 | Budgie desktop (Wayland on labwc) | Budgie |
-| Web server (Runtipi or Cosmos Cloud), console/SSH | Server |
+| Ready-to-use Runtipi web server, console/SSH | Runtipi |
+| Ready-to-use Cosmos Cloud web server, console/SSH | Cosmos Cloud |
 | Console only, or a base to turn into a desktop | Minimal |
 
 ## Building one edition

@@ -1,8 +1,8 @@
 image:
-  name: ps5-fedora-server_setup
+  name: ps5-fedora-cosmos
   distribution: fedora
   release: '45'
-  description: Fedora server for PS5 - console + SSH only, Docker, custom PS5 kernel (netfilter/Docker), DHCP + static IP menu, install Runtipi or Cosmos Cloud, Fedora updates and maintenance commands
+  description: Fedora PS5 Cosmos Cloud server - console + SSH, Docker and Cosmos Cloud preinstalled and started at boot, custom PS5 kernel (netfilter/Docker), automatic DHCP, web interface on http://<IP>
   architecture: x86_64
 source:
   downloader: fedora-http
@@ -63,6 +63,7 @@ packages:
     - dhcp-client
     - iproute
     - iputils
+    - hostname
     - openssh-clients
     - chrony
     - procps-ng
@@ -79,10 +80,15 @@ packages:
     - tar
     - xz
     - tmux
+    - openssl
     - mesa-libgbm
     - mesa-libGL
     - libva
     - libva-utils
+    - fuse
+    - fuse3
+    - samba
+    - avahi-tools
     action: install
 files:
 - path: /etc/hostname
@@ -126,7 +132,7 @@ actions:
     #!/bin/bash
     set -eux
 
-    # --- SSH & Services de base (console) ---
+    # --- SSH & services de base (console / SSH) ---
     sed -i 's/^#*PermitRootLogin.*/PermitRootLogin no/'                /etc/ssh/sshd_config
     sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
     # Active une unite seulement si son paquet est installe.
@@ -140,14 +146,15 @@ actions:
     }
     enable_unit sshd
     enable_unit NetworkManager
+    enable_unit NetworkManager-wait-online
     enable_unit avahi-daemon
     enable_unit chronyd
     systemctl set-default multi-user.target
 
     # --- Console directement utilisable ---
-    # Sans bureau, le boot atterrit sur un shell : autologin du compte ps5
-    # sur la console PS5 (ttyTitania0) via le modele getty@.service, plus
-    # serial-getty@.service au cas ou systemd la classe comme serie.
+    # Autologin du compte ps5 sur la console PS5 (ttyTitania0) via le modele
+    # getty@.service, plus serial-getty@.service au cas ou systemd la classe
+    # comme serie.
     for tpl in getty serial-getty; do
         install -d "/etc/systemd/system/${tpl}@.service.d"
         cat > "/etc/systemd/system/${tpl}@.service.d/autologin.conf" <<'EOF'
@@ -178,24 +185,28 @@ actions:
         || { echo "ERREUR: ps5_control absent, service fan/boost impossible"; exit 1; }
 
     # --- Docker + plugin Compose ---
-    # Runtipi et Cosmos Cloud tournent dans Docker. Le depot officiel Docker
-    # fournit docker-ce et le plugin Compose. Si le depot n'est pas encore
-    # publie pour cette version de Fedora, on n'echoue pas le build : les
-    # scripts d'installation de Runtipi et Cosmos savent installer Docker.
+    # Runtipi et Cosmos Cloud tournent avec Docker. Le depot officiel Docker
+    # fournit docker-ce et le plugin Compose ; s'il n'a pas encore de paquets
+    # pour cette version de Fedora, on reessaie avec Fedora 44.
     dnf install -y dnf5-plugins 2>/dev/null || dnf install -y dnf-plugins-core 2>/dev/null || true
     if command -v dnf5 >/dev/null 2>&1; then
         dnf5 config-manager addrepo --from-repofile="https://download.docker.com/linux/fedora/docker-ce.repo" >/dev/null 2>&1 || true
     else
         dnf config-manager --add-repo https://download.docker.com/linux/fedora/docker-ce.repo >/dev/null 2>&1 || true
     fi
-    dnf install -y --skip-unavailable docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin \
-        || echo "AVERTISSEMENT: docker-ce indisponible, Docker ne sera pas preinstalle"
-    if command -v docker >/dev/null 2>&1; then
-        echo "Docker preinstalle : $(docker --version 2>/dev/null || true)"
-        if [ -e /usr/lib/systemd/system/docker.service ] || [ -e /etc/systemd/system/docker.service ]; then
-            systemctl enable docker.service
+    DOCKER_PKGS="docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin"
+    if ! dnf install -y $DOCKER_PKGS; then
+        echo "Depot Docker sans paquets pour cette Fedora : essai avec Fedora 44"
+        sed -i 's/\$releasever/44/g' /etc/yum.repos.d/docker-ce.repo 2>/dev/null || true
+        dnf makecache -y || true
+        if ! dnf install -y $DOCKER_PKGS; then
+            echo "ERREUR: installation de Docker impossible"
+            exit 1
         fi
     fi
+    command -v docker >/dev/null 2>&1 || { echo "ERREUR: docker absent apres installation"; exit 1; }
+    echo "Docker installe : $(docker --version 2>/dev/null || true)"
+    systemctl enable docker.service
 
     # Firmware AMD PS5 non compressé
     cd /usr/lib/firmware/amdgpu
@@ -207,6 +218,17 @@ actions:
         fi
     done
     unxz cyan_skillfish*.xz
+
+    # --- Dependances optionnelles de Cosmos Cloud ---
+    # snapraid et mergerfs servent au stockage fusionne ; l'image demarre
+    # meme s'ils manquent. mergerfs est pris dans la derniere release Fedora
+    # (le script officiel de Cosmos pointe encore vers un fc39 disparu).
+    dnf install -y --skip-unavailable snapraid || true
+    if ! command -v mergerfs >/dev/null 2>&1; then
+        dnf install -y --skip-unavailable \
+            https://github.com/trapexit/mergerfs/releases/download/2.42.0/mergerfs-2.42.0-1.fc44.x86_64.rpm \
+            || echo "AVERTISSEMENT: mergerfs non installe (optionnel pour Cosmos)"
+    fi
 - trigger: post-files
   action: |-
     #!/bin/bash
@@ -229,25 +251,8 @@ actions:
     echo "%wheel ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/wheel
     chown -R ps5:ps5 /home/ps5
 
-    # --- Menu, commandes et accueil du serveur ---
+    # --- Commandes d'entretien du serveur ---
     install -d /etc/ps5
-    cat > /etc/ps5/motd <<'EOF'
-    ==============================================================
-      PS5 Fedora - edition serveur (console / SSH)
-    ==============================================================
-      Utilisateur : ps5     mot de passe : ps5     sudo : sans mot de passe
-
-      Menu      : sudo ps5-server-setup   (Runtipi, Cosmos, reseau, mises a jour)
-      Reseau    : sudo ps5-net            (IP fixe / DHCP)   nmtui pour le Wi-Fi
-      Mises a jour : sudo ps5-update      (Fedora, sans redemarrer)
-      Etat      : ps5-status              (noyau, IP, Docker, fan/boost, disque)
-      Journaux  : ps5-logs [service]      (docker, ps5fan, sshd...)
-      Sauvegarde: sudo ps5-backup         (/var/backups/ps5)
-      Veille    : desactivee              (sudo ps5-no-sleep pour reappliquer)
-      Acces web : http://<IP du serveur>  (apres Runtipi ou Cosmos Cloud)
-      Console   : Ctrl+Alt+F2 = 2e shell
-    EOF
-
     cat > /usr/local/sbin/ps5-net <<'SCRIPT'
     #!/bin/bash
     # ps5-net - reseau du serveur PS5 : etat, DHCP, IP fixe.
@@ -426,10 +431,16 @@ actions:
 
     cat > /usr/local/sbin/ps5-status <<'SCRIPT'
     #!/bin/bash
-    # ps5-status - etat du serveur PS5 (noyau, reseau, Docker, fan/boost, disque).
+    # ps5-status - etat du serveur PS5 (noyau, reseau, services, Docker, disque).
     set -u
+    app=$(cat /etc/ps5/server-app 2>/dev/null || true)
+    case "$app" in
+        runtipi) app_unit=ps5-runtipi ;;
+        cosmos)  app_unit=CosmosCloud ;;
+        *)       app_unit="" ;;
+    esac
     echo "== Systeme =="
-    printf 'Nom          : %s\n' "$(hostname)"
+    printf 'Nom          : %s\n' "$(hostname 2>/dev/null || cat /etc/hostname)"
     printf 'Noyau        : %s\n' "$(uname -r)"
     printf 'Fedora       : %s\n' "$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-inconnu}")"
     printf 'Uptime       : %s\n' "$(uptime -p 2>/dev/null || uptime)"
@@ -440,13 +451,12 @@ actions:
     printf 'DNS          : %s\n' "$(awk '/^nameserver/{print $2}' /etc/resolv.conf 2>/dev/null | paste -sd' ' -)"
     echo
     echo "== Services PS5 =="
-    for u in ps5fan ps5boost docker ps5-network-setup; do
+    for u in ps5fan ps5boost docker ps5-network-setup ${app_unit:+"$app_unit"}; do
         printf '%-20s %s\n' "$u" "$(systemctl is-active "$u" 2>/dev/null || true)"
     done
     printf 'Veille        : %s\n' "$(systemctl is-enabled sleep.target 2>&1 | head -1)"
     echo
     echo "== Serveur web =="
-    app=$(cat /etc/ps5/server-app 2>/dev/null || true)
     printf 'Application  : %s\n' "${app:-aucune}"
     if command -v docker >/dev/null 2>&1; then
         docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}' 2>/dev/null \
@@ -463,22 +473,46 @@ actions:
 
     cat > /usr/local/sbin/ps5-logs <<'SCRIPT'
     #!/bin/bash
-    # ps5-logs [suivi] - journaux utiles du serveur.
-    #   ps5-logs             resume des services PS5 et Docker
-    #   ps5-logs docker      journal de Docker (ajouter -f pour suivre)
-    #   ps5-logs web         journal du serveur web (CosmosCloud)
+    # ps5-logs [-f] [docker|web|boot|service] - journaux utiles du serveur.
+    #   ps5-logs             resume des services PS5, Docker et application
+    #   ps5-logs docker      journal de Docker
+    #   ps5-logs web         journal de l'application web (Runtipi ou Cosmos)
+    #   ps5-logs boot        journal de demarrage (dmesg)
     #   ps5-logs <service>   journal d'un service systemd
     set -u
     follow=""
     if [ "${1:-}" = "-f" ]; then follow="-f"; shift; fi
+    app=$(cat /etc/ps5/server-app 2>/dev/null || true)
+    case "$app" in
+        runtipi) app_unit=ps5-runtipi ;;
+        cosmos)  app_unit=CosmosCloud ;;
+        *)       app_unit="" ;;
+    esac
     case "${1:-}" in
         "")
             journalctl -n 40 --no-pager -u docker -u ps5fan -u ps5boost \
-                -u ps5-network-setup -u sshd 2>/dev/null || journalctl -n 40 --no-pager
+                -u ps5-network-setup -u sshd ${app_unit:+-u "$app_unit"} 2>/dev/null \
+                || journalctl -n 40 --no-pager
             ;;
         docker) journalctl $follow -u docker -n 100 --no-pager ;;
-        web)    journalctl $follow -u CosmosCloud -n 100 --no-pager ;;
-        *)      journalctl $follow -u "$1" -n 100 --no-pager ;;
+        web|app)
+            if [ "$app" = cosmos ]; then
+                if [ -n "$follow" ]; then
+                    journalctl $follow -u CosmosCloud -n 100 --no-pager
+                else
+                    journalctl -u CosmosCloud -n 100 --no-pager
+                    echo
+                    echo "== /var/lib/cosmos/cosmos.log =="
+                    tail -n 40 /var/lib/cosmos/cosmos.log 2>/dev/null || true
+                fi
+            elif [ "$app" = runtipi ]; then
+                journalctl $follow -u ps5-runtipi -n 100 --no-pager
+            else
+                echo "Aucune application web configuree." >&2
+            fi
+            ;;
+        boot) dmesg 2>/dev/null | tail -n 100 || true ;;
+        *) journalctl $follow -u "$1" -n 100 --no-pager ;;
     esac
     SCRIPT
     chmod 0755 /usr/local/sbin/ps5-logs
@@ -497,7 +531,7 @@ actions:
     stamp=$(date -u '+%Y%m%d-%H%M%S')
     archive="$DEST/ps5-backup-$stamp.tar.gz"
     paths=()
-    for p in /etc /home/ps5 /root/runtipi /var/lib/cosmos /opt/cosmos; do
+    for p in /etc /home/ps5 /opt/runtipi /opt/cosmos /var/lib/cosmos; do
         [ -e "$p" ] && paths+=("$p")
     done
     [ ${#paths[@]} -gt 0 ] || { echo "Rien a sauvegarder." >&2; exit 1; }
@@ -517,428 +551,7 @@ actions:
     SCRIPT
     chmod 0755 /usr/local/sbin/ps5-backup
 
-    cat > /usr/local/sbin/ps5-server-setup <<'SCRIPT'
-    #!/bin/bash
-    # ps5-server-setup - menu du serveur PS5 Fedora (console / SSH).
-    #
-    #   sudo ps5-server-setup                     menu interactif
-    #   sudo ps5-server-setup --install runtipi   installe Runtipi
-    #   sudo ps5-server-setup --install cosmos    installe Cosmos Cloud
-    #   sudo ps5-server-setup --network           menu reseau (IP fixe, DHCP)
-    #   sudo ps5-server-setup --update            met a jour Fedora
-    #   sudo ps5-server-setup --status            etat du serveur
-    #   sudo ps5-server-setup --logs              journaux
-    #   sudo ps5-server-setup --backup            sauvegarde
-    #   sudo ps5-server-setup --reset             reaffiche le menu au login
-    set -u
-    set -o pipefail
-
-    SELF=/usr/local/sbin/ps5-server-setup
-    STATE_DIR=/etc/ps5
-    DONE_FILE=$STATE_DIR/server-setup-done
-    APP_FILE=$STATE_DIR/server-app
-    LOG=/var/log/ps5-server-setup.log
-    USE_WHIPTAIL=0
-
-    usage() {
-        cat <<'EOF'
-    ps5-server-setup - menu du serveur PS5 Fedora
-
-      sudo ps5-server-setup                     menu interactif
-      sudo ps5-server-setup --install runtipi   installe Runtipi
-      sudo ps5-server-setup --install cosmos    installe Cosmos Cloud
-      sudo ps5-server-setup --network           menu reseau (IP fixe, DHCP)
-      sudo ps5-server-setup --update            met a jour Fedora
-      sudo ps5-server-setup --status            etat du serveur
-      sudo ps5-server-setup --logs              journaux
-      sudo ps5-server-setup --backup            sauvegarde
-      sudo ps5-server-setup --reset             reaffiche le menu au login
-    EOF
-    }
-
-    need_root() {
-        if [ "$(id -u)" -ne 0 ]; then
-            exec sudo -- "$SELF" "$@"
-        fi
-    }
-
-    pause() {
-        if [ "${USE_WHIPTAIL:-0}" = 1 ] && command -v whiptail >/dev/null 2>&1 && [ -t 0 ]; then
-            whiptail --title "PS5 serveur" --msgbox "${1:-Entree pour revenir au menu}" 10 78 3>&1 1>&2 2>&3 || true
-        else
-            echo
-            read -r -p "${1:-Entree pour revenir au menu...} " _ || true
-        fi
-    }
-
-    confirm() {
-        local msg=$1 ans
-        if [ "${USE_WHIPTAIL:-0}" = 1 ] && command -v whiptail >/dev/null 2>&1 && [ -t 0 ]; then
-            whiptail --title "PS5 serveur" --yesno "$msg" 12 78
-            return $?
-        fi
-        read -r -p "$msg [o/N] " ans || return 1
-        case "$ans" in o|O|y|Y|oui|OUI) return 0 ;; *) return 1 ;; esac
-    }
-
-    ask() { # ask <question> <valeur par defaut>
-        local prompt=$1 def=${2:-} ans=""
-        if [ "${USE_WHIPTAIL:-0}" = 1 ] && command -v whiptail >/dev/null 2>&1 && [ -t 0 ]; then
-            ans=$(whiptail --title "PS5 serveur" --inputbox "$prompt" 12 78 "$def" 3>&1 1>&2 2>&3) || return 1
-        else
-            read -r -p "$prompt [${def}] : " ans || return 1
-        fi
-        [ -n "$ans" ] || ans=$def
-        printf '%s' "$ans"
-    }
-
-    network_state() {
-        nmcli -t -f STATE general 2>/dev/null || printf 'inconnu'
-    }
-
-    server_ip() {
-        ip -brief address show scope global 2>/dev/null | awk '{print $3}' | cut -d/ -f1 | head -1
-    }
-
-    mark_done() {
-        install -d "$STATE_DIR"
-        date -u '+%Y-%m-%d %H:%M:%S UTC' >"$DONE_FILE"
-    }
-
-    installed_app() {
-        local a
-        a=$(cat "$APP_FILE" 2>/dev/null || true)
-        if [ -n "$a" ]; then printf '%s' "$a"; return 0; fi
-        if [ -x /root/runtipi/runtipi-cli ]; then printf 'runtipi'; return 0; fi
-        if [ -d /opt/cosmos ] && [ -n "$(ls -A /opt/cosmos 2>/dev/null)" ]; then printf 'cosmos'; return 0; fi
-        printf 'aucune'
-    }
-
-    install_runtipi() {
-        need_root --install runtipi
-        install -d "$STATE_DIR"
-        local cur ip tmp=/tmp/runtipi-install.sh
-        cur=$(installed_app)
-        if [ "$cur" = cosmos ] && ! confirm "Cosmos Cloud est deja installe et utilise les ports 80/443. Installer Runtipi quand meme ?"; then
-            return 0
-        fi
-        if [ "$cur" = runtipi ]; then
-            echo "Runtipi est deja installe dans /root/runtipi."
-            echo "Mise a jour : cd /root/runtipi && sudo ./runtipi-cli update latest"
-            pause "Entree pour revenir au menu..."
-            return 0
-        fi
-        echo
-        echo "==> Installation de Runtipi (script officiel https://setup.runtipi.io)"
-        echo "    Journal : $LOG"
-        echo "=== $(date -u '+%Y-%m-%d %H:%M:%S UTC') - Runtipi ===" >>"$LOG"
-        if ! curl -fsSL https://setup.runtipi.io -o "$tmp"; then
-            echo "Echec du telechargement du script Runtipi." >&2
-            pause "Entree pour revenir au menu..."
-            return 1
-        fi
-        if ! ( cd /root && bash "$tmp" ) 2>&1 | tee -a "$LOG"; then
-            rm -f "$tmp"
-            echo
-            echo "Echec de l'installation de Runtipi. Detail : tail -n 40 $LOG" >&2
-            pause "Entree pour revenir au menu..."
-            return 1
-        fi
-        rm -f "$tmp"
-        printf 'runtipi\n' >"$APP_FILE"
-        mark_done
-        ip=$(server_ip)
-        echo
-        echo "==> Runtipi installe. Interface web : http://${ip:-<IP du serveur>}"
-        pause "Entree pour revenir au menu..."
-    }
-
-    install_cosmos() {
-        need_root --install cosmos
-        install -d "$STATE_DIR"
-        local cur ip tmp=/tmp/cosmos-get.sh
-        cur=$(installed_app)
-        if [ "$cur" = runtipi ] && ! confirm "Runtipi est deja installe et utilise les ports 80/443. Installer Cosmos Cloud quand meme ?"; then
-            return 0
-        fi
-        echo
-        echo "==> Installation de Cosmos Cloud (script officiel https://cosmos-cloud.io/get.sh)"
-        echo "    Journal : $LOG"
-        echo "=== $(date -u '+%Y-%m-%d %H:%M:%S UTC') - Cosmos Cloud ===" >>"$LOG"
-        if ! curl -fsSL https://cosmos-cloud.io/get.sh -o "$tmp"; then
-            echo "Echec du telechargement du script Cosmos." >&2
-            pause "Entree pour revenir au menu..."
-            return 1
-        fi
-        local args=()
-        if [ -d /opt/cosmos ] && [ -n "$(ls -A /opt/cosmos 2>/dev/null)" ]; then
-            args=(--update)
-        fi
-        if ! ( cd /root && COSMOS_HTTP_PORT=80 COSMOS_HTTPS_PORT=443 bash "$tmp" ${args[@]+"${args[@]}"} ) 2>&1 | tee -a "$LOG"; then
-            rm -f "$tmp"
-            echo
-            echo "Echec de l'installation de Cosmos Cloud. Detail : tail -n 40 $LOG" >&2
-            pause "Entree pour revenir au menu..."
-            return 1
-        fi
-        rm -f "$tmp"
-        printf 'cosmos\n' >"$APP_FILE"
-        mark_done
-        ip=$(server_ip)
-        echo
-        echo "==> Cosmos Cloud installe. Interface web : http://${ip:-<IP du serveur>}"
-        echo "    Service : sudo systemctl status CosmosCloud"
-        pause "Entree pour revenir au menu..."
-    }
-
-    net_menu() {
-        need_root --network
-        local pick rc addr gw dns iface net
-        while true; do
-            net=$(network_state)
-            if [ "${USE_WHIPTAIL:-0}" = 1 ] && command -v whiptail >/dev/null 2>&1 && [ -t 0 ]; then
-                pick=$(whiptail --title "PS5 serveur - reseau" \
-                    --backtitle "Reseau : ${net}" \
-                    --menu "Choisissez une action reseau :" 18 78 8 \
-                    "etat" "Afficher l'etat du reseau (IP, passerelle, DNS)" \
-                    "static" "Configurer une IP fixe" \
-                    "dhcp" "Revenir en DHCP (IP automatique)" \
-                    "nmtui" "Ouvrir nmtui (Wi-Fi, autres profils)" \
-                    "retour" "Retour au menu principal" \
-                    3>&1 1>&2 2>&3)
-                rc=$?
-                if [ "$rc" -eq 255 ]; then
-                    USE_WHIPTAIL=0
-                    continue
-                fi
-                [ "$rc" -ne 0 ] && return 0
-            else
-                echo
-                echo "=== Reseau PS5 ==="
-                echo "  1) Afficher l'etat"
-                echo "  2) Configurer une IP fixe"
-                echo "  3) Revenir en DHCP"
-                echo "  4) Ouvrir nmtui"
-                echo "  5) Retour"
-                read -r -p "Choix : " pick || return 0
-                case "$pick" in
-                    1) pick=etat ;;
-                    2) pick=static ;;
-                    3) pick=dhcp ;;
-                    4) pick=nmtui ;;
-                    *) return 0 ;;
-                esac
-            fi
-            case "$pick" in
-                etat)
-                    clear
-                    /usr/local/sbin/ps5-net status || true
-                    pause "Entree pour revenir au menu reseau..."
-                    ;;
-                static)
-                    addr=$(ask "Adresse IP avec prefixe (ex. 192.168.1.50/24)" "") || continue
-                    [ -n "$addr" ] || continue
-                    gw=$(ask "Passerelle (ex. 192.168.1.1)" "$(ip route show default 2>/dev/null | awk '{print $3; exit}')") || continue
-                    dns=$(ask "Serveur DNS (ex. 192.168.1.1 ou 1.1.1.1 9.9.9.9)" "$gw") || continue
-                    iface=$(ask "Carte ou profil (laisser vide = premiere carte filaire)" "") || continue
-                    if [ -n "$iface" ]; then
-                        /usr/local/sbin/ps5-net static "$addr" "$gw" "${dns:-$gw}" "$iface" || true
-                    else
-                        /usr/local/sbin/ps5-net static "$addr" "$gw" "${dns:-$gw}" || true
-                    fi
-                    pause "Entree pour revenir au menu reseau..."
-                    ;;
-                dhcp)
-                    iface=$(ask "Carte ou profil (laisser vide = premiere carte filaire)" "") || continue
-                    if [ -n "$iface" ]; then
-                        /usr/local/sbin/ps5-net dhcp "$iface" || true
-                    else
-                        /usr/local/sbin/ps5-net dhcp || true
-                    fi
-                    pause "Entree pour revenir au menu reseau..."
-                    ;;
-                nmtui)
-                    nmtui || true
-                    ;;
-                *) return 0 ;;
-            esac
-        done
-    }
-
-    update_fedora() {
-        clear
-        /usr/local/sbin/ps5-update || true
-        pause "Entree pour revenir au menu..."
-    }
-
-    show_status() {
-        clear
-        /usr/local/sbin/ps5-status || true
-        pause "Entree pour revenir au menu..."
-    }
-
-    show_logs() {
-        need_root --logs
-        local pick
-        if [ "${USE_WHIPTAIL:-0}" = 1 ] && command -v whiptail >/dev/null 2>&1 && [ -t 0 ]; then
-            pick=$(whiptail --title "PS5 serveur - journaux" --menu "Choisissez un journal :" 18 78 6 \
-                docker "Service Docker et conteneurs" \
-                ps5 "Services PS5 (fan, boost, reseau, SSH)" \
-                boot "Journal de demarrage (dmesg)" \
-                install "Installation Runtipi / Cosmos" \
-                3>&1 1>&2 2>&3) || return 0
-        else
-            echo "  1) Docker  2) Services PS5  3) Demarrage  4) Installation  5) Retour"
-            read -r -p "Choix : " pick || return 0
-            case "$pick" in
-                1) pick=docker ;;
-                2) pick=ps5 ;;
-                3) pick=boot ;;
-                4) pick=install ;;
-                *) return 0 ;;
-            esac
-        fi
-        clear
-        case "$pick" in
-            docker)  journalctl -u docker -n 80 --no-pager 2>/dev/null || true ;;
-            ps5)     journalctl -u ps5fan -u ps5boost -u ps5-network-setup -u sshd -n 80 --no-pager 2>/dev/null || true ;;
-            boot)    dmesg 2>/dev/null | tail -n 80 || true ;;
-            install) tail -n 80 "$LOG" 2>/dev/null || true ;;
-        esac
-        pause "Entree pour revenir au menu..."
-    }
-
-    backup_now() {
-        clear
-        /usr/local/sbin/ps5-backup || true
-        pause "Entree pour revenir au menu..."
-    }
-
-    reboot_now() {
-        confirm "Redemarrer le serveur maintenant ?" || return 0
-        mark_done
-        systemctl reboot
-    }
-
-    poweroff_now() {
-        confirm "Eteindre le serveur maintenant ?" || return 0
-        mark_done
-        systemctl poweroff
-    }
-
-    plain_menu() {
-        need_root
-        local pick
-        while true; do
-            echo
-            echo "=== PS5 Fedora - serveur ==="
-            echo "  Reseau : $(network_state). Application : $(installed_app)."
-            echo "  1) Installer Runtipi"
-            echo "  2) Installer Cosmos Cloud"
-            echo "  3) Reseau (etat, IP fixe, DHCP, nmtui)"
-            echo "  4) Mettre a jour Fedora"
-            echo "  5) Etat du serveur"
-            echo "  6) Journaux"
-            echo "  7) Sauvegarde"
-            echo "  8) Redemarrer"
-            echo "  9) Eteindre"
-            echo "  q) Quitter"
-            read -r -p "Choix : " pick || break
-            case "$pick" in
-                1) install_runtipi ;;
-                2) install_cosmos ;;
-                3) net_menu ;;
-                4) update_fedora ;;
-                5) show_status ;;
-                6) show_logs ;;
-                7) backup_now ;;
-                8) reboot_now; break ;;
-                9) poweroff_now; break ;;
-                q|Q|'') break ;;
-                *) echo "Choix inconnu." ;;
-            esac
-        done
-        mark_done
-    }
-
-    run_menu() {
-        need_root
-        local choice rc net
-        if ! command -v whiptail >/dev/null 2>&1 || [ ! -t 0 ]; then
-            plain_menu
-            return 0
-        fi
-        USE_WHIPTAIL=1
-        while true; do
-            net=$(network_state 2>/dev/null || true)
-            choice=$(whiptail --title "PS5 Fedora - serveur" \
-                --backtitle "Console/SSH + Docker + noyau custom PS5" \
-                --cancel-button "Quitter" --ok-button "Choisir" \
-                --menu "Reseau : ${net}. Serveur web installe : $(installed_app).\nQue voulez-vous faire ?" \
-                22 78 12 \
-                "runtipi" "Installer Runtipi (interface web pour gerer des applications)" \
-                "cosmos" "Installer Cosmos Cloud (interface web, reverse proxy, applications)" \
-                "reseau" "Reseau : etat, IP fixe, retour en DHCP, nmtui" \
-                "update" "Mettre a jour Fedora (dnf upgrade, sans redemarrer)" \
-                "status" "Etat du serveur (IP, Docker, fan/boost, disque)" \
-                "logs" "Journaux (Docker, services PS5, demarrage, installation)" \
-                "backup" "Sauvegarde de /etc, /home/ps5 et des configurations" \
-                "reboot" "Redemarrer" \
-                "poweroff" "Eteindre" \
-                3>&1 1>&2 2>&3)
-            rc=$?
-            if [ "$rc" -eq 255 ]; then
-                echo "whiptail ne peut pas s'afficher sur cette console : menu texte." >&2
-                USE_WHIPTAIL=0
-                plain_menu
-                return 0
-            fi
-            [ "$rc" -ne 0 ] && break
-            case "$choice" in
-                runtipi) install_runtipi ;;
-                cosmos) install_cosmos ;;
-                reseau) net_menu ;;
-                update) update_fedora ;;
-                status) show_status ;;
-                logs) show_logs ;;
-                backup) backup_now ;;
-                reboot) reboot_now; break ;;
-                poweroff) poweroff_now; break ;;
-            esac
-        done
-        mark_done
-    }
-
-    case "${1:-}" in
-        "")             run_menu ;;
-        --install|-i)
-            if [ $# -lt 2 ]; then
-                echo "Usage : $SELF --install runtipi|cosmos" >&2
-                exit 2
-            fi
-            case "$2" in
-                runtipi) install_runtipi ;;
-                cosmos)  install_cosmos ;;
-                *) echo "Application inconnue : $2 (runtipi ou cosmos)" >&2; exit 2 ;;
-            esac
-            ;;
-        --network|-n)   net_menu ;;
-        --update|-u)    update_fedora ;;
-        --status|-s)    /usr/local/sbin/ps5-status ;;
-        --logs|-l)      show_logs ;;
-        --backup|-b)    backup_now ;;
-        --reset|-r)
-            need_root --reset
-            rm -f "$DONE_FILE"
-            echo "Le menu reapparaitra au prochain login (ou lancez $SELF)."
-            ;;
-        --help|-h)      usage ;;
-        *)              echo "Option inconnue : $1" >&2; usage >&2; exit 2 ;;
-    esac
-    SCRIPT
-    chmod 0755 /usr/local/sbin/ps5-server-setup
-
-    for cmd in ps5-net ps5-update ps5-status ps5-logs ps5-backup ps5-server-setup; do
+    for cmd in ps5-net ps5-update ps5-status ps5-logs ps5-backup; do
         ln -sf "/usr/local/sbin/$cmd" "/usr/local/bin/$cmd" 2>/dev/null || true
     done
 
@@ -947,26 +560,53 @@ actions:
         usermod -aG docker ps5 || true
     fi
 
-    # --- Shell de la console : accueil + menu au premier login ---
+    # --- Shell de la console : accueil + adresse IP ---
     cat > /home/ps5/.bash_profile <<'EOF'
-    # ~/.bash_profile - console PS5 serveur : accueil et menu au premier boot
+    # ~/.bash_profile - console PS5 : accueil + adresse IP
     if [ -r ~/.bashrc ]; then
         . ~/.bashrc
     fi
     if [ -t 0 ] && [ -t 1 ]; then
         setterm --blank 0 --powersave off 2>/dev/null || true
+        clear
         if [ -r /etc/ps5/motd ]; then
-            clear
             cat /etc/ps5/motd
-            echo
         fi
-        if [ ! -e /etc/ps5/server-setup-done ] && [ -z "${PS5_NO_MENU:-}" ]; then
-            /usr/local/sbin/ps5-server-setup || true
+        echo
+        ip=$(ip -brief address show scope global 2>/dev/null | awk '{print $3}' | cut -d/ -f1 | head -1)
+        if [ -n "$ip" ]; then
+            echo "  Adresse IP : $ip   ->   http://$ip"
+        else
+            echo "  Adresse IP : pas encore d'adresse (DHCP en cours : sudo systemctl status ps5-network-setup)"
         fi
+        echo
     fi
     EOF
     chown ps5:ps5 /home/ps5/.bash_profile
     chmod 0644 /home/ps5/.bash_profile
+
+    # --- Accueil ---
+    install -d /etc/ps5
+    printf 'cosmos\n' > /etc/ps5/server-app
+    cat > /etc/ps5/motd <<'EOF'
+    ==============================================================
+      PS5 Fedora - serveur Cosmos Cloud (console / SSH)
+    ==============================================================
+      Utilisateur : ps5     mot de passe : ps5     sudo : sans mot de passe
+
+      Interface     : http://<IP>  (Cosmos Cloud demarre tout seul au boot)
+      Etat Cosmos   : sudo systemctl status CosmosCloud
+      Logs Cosmos   : sudo journalctl -u CosmosCloud -n 80 --no-pager
+                      ou : sudo tail -n 80 /var/lib/cosmos/cosmos.log
+      Conteneurs    : docker ps
+      Reseau        : sudo ps5-net (IP fixe / DHCP)   nmtui pour le Wi-Fi
+      Mises a jour  : sudo ps5-update
+      Etat serveur  : ps5-status
+      Journaux      : ps5-logs [docker|web|boot|service]
+      Sauvegarde    : sudo ps5-backup
+      Eteindre      : sudo poweroff   (si bloque : sudo poweroff -f)
+    EOF
+    chmod 0644 /etc/ps5/motd
 
     # --- zram swap ---
     printf '[zram0]\nzram-size = ram / 2\ncompression-algorithm = zstd\n' > /etc/systemd/zram-generator.conf
@@ -1275,6 +915,7 @@ actions:
     Description=PS5 network auto-configuration (DHCP autoconnect)
     Wants=NetworkManager.service
     After=NetworkManager.service ps5-iw620.service
+    Before=network-online.target
 
     [Service]
     Type=oneshot
@@ -1327,3 +968,65 @@ actions:
     WantedBy=multi-user.target
     EOF
     systemctl enable ps5-console.service
+
+    # --- Cosmos Cloud preinstalle ---
+    # Telechargement de la derniere release officielle (meme zip que
+    # cosmos-cloud.io/get.sh), sans le script d'installation qui echoue sur
+    # Fedora a cause de mergerfs fc39. Le service CosmosCloud est cree ici
+    # et lance au demarrage.
+    COSMOS_DIR=/opt/cosmos
+    install -d -m 0755 "$COSMOS_DIR"
+    COSMOS_VER=$(curl -fsSL --retry 5 "https://api.github.com/repos/azukaar/Cosmos-Server/releases/latest" \
+        | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1)
+    if [ -z "$COSMOS_VER" ]; then
+        # Repli sans l'API GitHub (limite de requetes) : redirection de /releases/latest.
+        COSMOS_VER=$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
+            "https://github.com/azukaar/Cosmos-Server/releases/latest" | sed 's|.*/tag/||')
+    fi
+    [ -n "$COSMOS_VER" ] || { echo "ERREUR: version Cosmos introuvable"; exit 1; }
+    ZIP_FILE="cosmos-cloud-${COSMOS_VER#v}-amd64.zip"
+    curl -fL --retry 5 --retry-delay 3 -o "$COSMOS_DIR/$ZIP_FILE" \
+        "https://github.com/azukaar/Cosmos-Server/releases/download/$COSMOS_VER/$ZIP_FILE"
+    curl -fL --retry 5 --retry-delay 3 -o "$COSMOS_DIR/$ZIP_FILE.md5" \
+        "https://github.com/azukaar/Cosmos-Server/releases/download/$COSMOS_VER/$ZIP_FILE.md5"
+    ( cd "$COSMOS_DIR" && md5sum -c "$ZIP_FILE.md5" )
+    ( cd "$COSMOS_DIR" && unzip -o -q "$ZIP_FILE" )
+    rm -f "$COSMOS_DIR/$ZIP_FILE" "$COSMOS_DIR/$ZIP_FILE.md5"
+    # Le zip contient un dossier cosmos-cloud-<version>/ : on met son contenu a la racine.
+    for d in "$COSMOS_DIR"/cosmos-cloud-*; do
+        [ -d "$d" ] || continue
+        cp -a "$d"/. "$COSMOS_DIR"/
+        rm -rf "$d"
+    done
+    chmod 0755 "$COSMOS_DIR/start.sh" "$COSMOS_DIR/cosmos" "$COSMOS_DIR/cosmos-launcher" 2>/dev/null || true
+    [ -x "$COSMOS_DIR/cosmos" ] && [ -x "$COSMOS_DIR/start.sh" ] \
+        || { echo "ERREUR: installation Cosmos incomplete"; exit 1; }
+    echo "Cosmos Cloud $COSMOS_VER installe dans $COSMOS_DIR"
+
+    cat > /etc/sysconfig/CosmosCloud <<'EOF'
+    COSMOS_HTTP_PORT=80
+    COSMOS_HTTPS_PORT=443
+    EOF
+    chmod 0644 /etc/sysconfig/CosmosCloud
+
+    cat > /etc/systemd/system/CosmosCloud.service <<'EOF'
+    [Unit]
+    Description=Cosmos Cloud service
+    ConditionFileIsExecutable=/opt/cosmos/start.sh
+    Wants=network-online.target docker.service
+    After=network-online.target ps5-network-setup.service docker.service
+
+    [Service]
+    StartLimitInterval=10
+    StartLimitBurst=5
+    ExecStart=/opt/cosmos/start.sh
+    WorkingDirectory=/opt/cosmos
+    Restart=always
+    RestartSec=2
+    EnvironmentFile=-/etc/sysconfig/CosmosCloud
+
+    [Install]
+    WantedBy=multi-user.target
+    EOF
+    chmod 0644 /etc/systemd/system/CosmosCloud.service
+    systemctl enable CosmosCloud.service

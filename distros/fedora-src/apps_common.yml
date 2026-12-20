@@ -1,0 +1,601 @@
+# Blocs et paquets communs aux images serveur applicatives (Runtipi, Cosmos Cloud).
+# Inclus par distros/fedora-src/editions/fedora-runtipi.yaml et
+# distros/fedora-src/editions/fedora-cosmos.yaml.
+packages_extra:
+- NetworkManager-tui
+- dhcp-client
+- iproute
+- iputils
+- hostname
+- openssh-clients
+- chrony
+- procps-ng
+- psmisc
+- less
+- findutils
+- gawk
+- sed
+- grep
+- rsync
+- unzip
+- bzip2
+- dnf-plugins-core
+- tar
+- xz
+- tmux
+- openssl
+- mesa-libgbm
+- mesa-libGL
+- libva
+- libva-utils
+blocks:
+  app_base_services: |-
+    # --- SSH & services de base (console / SSH) ---
+    sed -i 's/^#*PermitRootLogin.*/PermitRootLogin no/'                /etc/ssh/sshd_config
+    sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
+    # Active une unite seulement si son paquet est installe.
+    enable_unit() {
+        unit="${1%.service}.service"
+        if [ -e "/usr/lib/systemd/system/$unit" ] || [ -e "/lib/systemd/system/$unit" ] || [ -e "/etc/systemd/system/$unit" ]; then
+            systemctl enable "$unit"
+        else
+            echo "Unite $unit absente de cette edition : activation ignoree"
+        fi
+    }
+    enable_unit sshd
+    enable_unit NetworkManager
+    enable_unit NetworkManager-wait-online
+    enable_unit avahi-daemon
+    enable_unit chronyd
+    systemctl set-default multi-user.target
+  app_console: |-
+    # --- Console directement utilisable ---
+    # Autologin du compte ps5 sur la console PS5 (ttyTitania0) via le modele
+    # getty@.service, plus serial-getty@.service au cas ou systemd la classe
+    # comme serie.
+    for tpl in getty serial-getty; do
+        install -d "/etc/systemd/system/${tpl}@.service.d"
+        cat > "/etc/systemd/system/${tpl}@.service.d/autologin.conf" <<'EOF'
+    [Service]
+    ExecStart=
+    ExecStart=-/sbin/agetty --autologin ps5 --noclear %I linux
+    EOF
+    done
+    # VT de secours : Ctrl+Alt+F2 / F3 donnent aussi un shell ps5.
+    for vt in tty1 tty2 tty3; do
+        systemctl enable "getty@$vt.service" || true
+    done
+  app_docker: |-
+    # --- Docker + plugin Compose ---
+    # Runtipi et Cosmos Cloud tournent avec Docker. Le depot officiel Docker
+    # fournit docker-ce et le plugin Compose ; s'il n'a pas encore de paquets
+    # pour cette version de Fedora, on reessaie avec Fedora 44.
+    dnf install -y dnf5-plugins 2>/dev/null || dnf install -y dnf-plugins-core 2>/dev/null || true
+    if command -v dnf5 >/dev/null 2>&1; then
+        dnf5 config-manager addrepo --from-repofile="https://download.docker.com/linux/fedora/docker-ce.repo" >/dev/null 2>&1 || true
+    else
+        dnf config-manager --add-repo https://download.docker.com/linux/fedora/docker-ce.repo >/dev/null 2>&1 || true
+    fi
+    DOCKER_PKGS="docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin"
+    if ! dnf install -y $DOCKER_PKGS; then
+        echo "Depot Docker sans paquets pour cette Fedora : essai avec Fedora 44"
+        sed -i 's/\$releasever/44/g' /etc/yum.repos.d/docker-ce.repo 2>/dev/null || true
+        dnf makecache -y || true
+        if ! dnf install -y $DOCKER_PKGS; then
+            echo "ERREUR: installation de Docker impossible"
+            exit 1
+        fi
+    fi
+    command -v docker >/dev/null 2>&1 || { echo "ERREUR: docker absent apres installation"; exit 1; }
+    echo "Docker installe : $(docker --version 2>/dev/null || true)"
+    systemctl enable docker.service
+  app_custom_kernel: |-
+    # --- Noyau custom PS5 (options Docker / reseau) ---
+    # Meme noyau que les images PS5, compile par la branche kernel avec
+    # netfilter.config (iptables legacy, ipset, macvlan, VLAN...) et publie
+    # dans la pre-release a tag fixe ps5-fedora-kernel-custom.
+    # Il s'installe A COTE de linux-ps5 et devient le noyau de demarrage.
+    CUSTOM_RPM=/tmp/ps5-fedora-kernel-custom.rpm
+    CUSTOM_URL="https://github.com/nexgen999/PS5-Fedora_Test_Build/releases/download/ps5-fedora-kernel-custom/ps5-fedora-kernel-custom.rpm"
+    if ! curl -fL --retry 5 --retry-delay 3 -o "$CUSTOM_RPM" "$CUSTOM_URL"; then
+        echo "ERREUR: telechargement du noyau custom impossible ($CUSTOM_URL)"
+        exit 1
+    fi
+    if ! rpm -ivh --nosignature --replacefiles "$CUSTOM_RPM"; then
+        echo "ERREUR: installation du paquet noyau custom impossible"
+        rm -f "$CUSTOM_RPM"
+        exit 1
+    fi
+    rm -f "$CUSTOM_RPM"
+    CUSTOM_KVER=""
+    for d in /lib/modules/*-custom; do
+        [ -d "$d" ] || continue
+        CUSTOM_KVER=$(basename "$d")
+    done
+    [ -n "$CUSTOM_KVER" ] || { echo "ERREUR: noyau custom (-custom) introuvable apres installation"; exit 1; }
+    [ -f "/boot/vmlinuz-$CUSTOM_KVER" ] || { echo "ERREUR: /boot/vmlinuz-$CUSTOM_KVER absent"; exit 1; }
+    KVER="$CUSTOM_KVER"
+    echo "Noyau de demarrage : $KVER"
+    depmod -a "$KVER" 2>/dev/null || true
+    if [ ! -f "/boot/initrd.img-$KVER" ]; then
+        if ! dracut --force --no-hostonly "/boot/initrd.img-$KVER" "$KVER"; then
+            echo "ERREUR: dracut a echoue pour $KVER"
+            exit 1
+        fi
+    fi
+    [ -s "/boot/initrd.img-$KVER" ] || { echo "ERREUR: /boot/initrd.img-$KVER absent ou vide"; exit 1; }
+    if ! /etc/kernel/postinst.d/zz-update-boot "$KVER" "/boot/vmlinuz-$KVER"; then
+        echo "ERREUR: copie du noyau custom ($KVER) vers /boot/efi impossible"
+        exit 1
+    fi
+  app_tools: |-
+    # --- Commandes d'entretien du serveur ---
+    install -d /etc/ps5
+    cat > /usr/local/sbin/ps5-net <<'SCRIPT'
+    #!/bin/bash
+    # ps5-net - reseau du serveur PS5 : etat, DHCP, IP fixe.
+    #   sudo ps5-net                         menu interactif
+    #   sudo ps5-net status
+    #   sudo ps5-net dhcp [carte|profil]
+    #   sudo ps5-net static <ip/prefix> <passerelle> <dns> [carte|profil]
+    set -u
+    set -o pipefail
+
+    SELF=/usr/local/sbin/ps5-net
+
+    need_root() {
+        if [ "$(id -u)" -ne 0 ]; then
+            exec sudo -- "$SELF" "$@"
+        fi
+    }
+
+    usage() {
+        cat <<'EOF'
+    ps5-net - reseau du serveur PS5
+
+      sudo ps5-net                                             menu interactif
+      sudo ps5-net status                                      etat du reseau
+      sudo ps5-net dhcp [carte|profil]                         revenir en DHCP
+      sudo ps5-net static <ip/prefix> <passerelle> <dns> [carte|profil]
+                                                               IP fixe, ex. :
+      sudo ps5-net static 192.168.1.50/24 192.168.1.1 192.168.1.1
+    EOF
+    }
+
+    first_eth() {
+        nmcli -t -f DEVICE,TYPE device 2>/dev/null \
+            | awk -F: '$2=="ethernet" && $1!="" {print $1; exit}'
+    }
+
+    profile_of() { # profile_of [carte|profil]
+        local target="${1:-}" dev n
+        if [ -z "$target" ]; then
+            dev=$(first_eth)
+            [ -n "$dev" ] || return 1
+            target="$dev"
+        fi
+        if nmcli -t -f NAME connection show 2>/dev/null | grep -qxF -- "$target"; then
+            printf '%s' "$target"
+            return 0
+        fi
+        # C'est une carte : profil actif, sinon creation de PS5-Ethernet-<carte>.
+        n=$(nmcli -t -f GENERAL.CONNECTION device show "$target" 2>/dev/null | cut -d: -f2-)
+        if [ -n "$n" ] && [ "$n" != "--" ]; then
+            printf '%s' "$n"
+            return 0
+        fi
+        n="PS5-Ethernet-$target"
+        if ! nmcli -t -f NAME connection show 2>/dev/null | grep -qxF -- "$n"; then
+            nmcli connection add type ethernet ifname "$target" con-name "$n" \
+                ipv4.method auto ipv6.method auto autoconnect yes >/dev/null || return 1
+        fi
+        printf '%s' "$n"
+    }
+
+    show_status() {
+        local p
+        echo "== Reseau =="
+        nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device status 2>/dev/null || true
+        echo
+        ip -brief address show scope global 2>/dev/null || true
+        echo "Passerelle : $(ip route show default 2>/dev/null | awk '{print $3; exit}')"
+        p=$(profile_of 2>/dev/null || true)
+        if [ -n "$p" ]; then
+            echo "Profil     : $p"
+            nmcli -f ipv4.method,ipv4.addresses,ipv4.gateway,ipv4.dns connection show "$p" 2>/dev/null || true
+        fi
+    }
+
+    set_dhcp() {
+        local p
+        p=$(profile_of "${1:-}") || { echo "Aucune carte reseau trouvee." >&2; return 1; }
+        nmcli connection modify "$p" ipv4.method auto ipv4.addresses "" ipv4.gateway "" \
+            ipv4.dns "" ipv4.ignore-auto-dns no connection.autoconnect yes || return 1
+        nmcli connection up "$p" || true
+        echo "Profil $p : retour en DHCP (IP automatique)."
+        ip -brief address show scope global 2>/dev/null || true
+    }
+
+    set_static() {
+        if [ $# -lt 3 ]; then
+            echo "Usage : sudo ps5-net static <ip/prefix> <passerelle> <dns> [carte|profil]" >&2
+            return 2
+        fi
+        local addr=$1 gw=$2 dns=$3 target=${4:-} p
+        if ! [[ "$addr" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$ ]]; then
+            echo "Adresse invalide : $addr (exemple : 192.168.1.50/24)" >&2
+            return 2
+        fi
+        if ! [[ "$gw" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+            echo "Passerelle invalide : $gw" >&2
+            return 2
+        fi
+        p=$(profile_of "$target") || { echo "Aucune carte reseau trouvee." >&2; return 1; }
+        nmcli connection modify "$p" ipv4.method manual ipv4.addresses "$addr" \
+            ipv4.gateway "$gw" ipv4.dns "$dns" ipv4.ignore-auto-dns yes \
+            connection.autoconnect yes || return 1
+        nmcli connection up "$p" || return 1
+        echo "Profil $p : IP fixe $addr, passerelle $gw, DNS $dns."
+        ip -brief address show scope global 2>/dev/null || true
+    }
+
+    interactive() {
+        need_root
+        local pick addr gw dns
+        while true; do
+            echo
+            show_status
+            echo
+            echo "  1) IP fixe"
+            echo "  2) Revenir en DHCP"
+            echo "  3) nmtui (Wi-Fi, autres reglages)"
+            echo "  4) Quitter"
+            read -r -p "Choix (1-4) : " pick || return 0
+            case "$pick" in
+                1)
+                    read -r -p "Adresse IP avec prefixe (ex. 192.168.1.50/24) : " addr
+                    read -r -p "Passerelle (ex. 192.168.1.1) : " gw
+                    read -r -p "DNS (ex. 192.168.1.1 ou 1.1.1.1 9.9.9.9) : " dns
+                    set_static "$addr" "$gw" "${dns:-$gw}" || true
+                    ;;
+                2) set_dhcp || true ;;
+                3) nmtui || true ;;
+                *) return 0 ;;
+            esac
+        done
+    }
+
+    case "${1:-}" in
+        ""|menu)        interactive ;;
+        status|-s)      show_status ;;
+        dhcp)           shift; need_root dhcp "$@"; set_dhcp "$@" ;;
+        static)         shift; need_root static "$@"; set_static "$@" ;;
+        -h|--help)      usage ;;
+        *)              echo "Option inconnue : $1" >&2; usage >&2; exit 2 ;;
+    esac
+    SCRIPT
+    chmod 0755 /usr/local/sbin/ps5-net
+
+    cat > /usr/local/sbin/ps5-update <<'SCRIPT'
+    #!/bin/bash
+    # ps5-update - met a jour Fedora (paquets + noyau) sans redemarrer.
+    set -u
+    set -o pipefail
+
+    SELF=/usr/local/sbin/ps5-update
+    if [ "$(id -u)" -ne 0 ]; then
+        exec sudo -- "$SELF" "$@"
+    fi
+    LOG=/var/log/ps5-update.log
+    old_kernel=$(uname -r)
+    echo "=== $(date -u '+%Y-%m-%d %H:%M:%S UTC') dnf upgrade ===" >>"$LOG"
+    if ! dnf upgrade --refresh -y 2>&1 | tee -a "$LOG"; then
+        echo
+        echo "Echec de la mise a jour. Detail : tail -n 40 $LOG" >&2
+        exit 1
+    fi
+    echo
+    newest=$(ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1)
+    if [ -n "$newest" ] && [ "$newest" != "$old_kernel" ]; then
+        echo "Nouveau noyau installe : $newest (actif : $old_kernel)."
+        echo "Redemarrez pour l'utiliser : sudo reboot"
+    elif ! dnf needs-restarting -r >/dev/null 2>&1; then
+        echo "Mise a jour terminee. Un redemarrage est conseille : sudo reboot"
+    else
+        echo "Mise a jour terminee, aucun redemarrage necessaire."
+    fi
+    SCRIPT
+    chmod 0755 /usr/local/sbin/ps5-update
+
+    cat > /usr/local/sbin/ps5-status <<'SCRIPT'
+    #!/bin/bash
+    # ps5-status - etat du serveur PS5 (noyau, reseau, services, Docker, disque).
+    set -u
+    app=$(cat /etc/ps5/server-app 2>/dev/null || true)
+    case "$app" in
+        runtipi) app_unit=ps5-runtipi ;;
+        cosmos)  app_unit=CosmosCloud ;;
+        *)       app_unit="" ;;
+    esac
+    echo "== Systeme =="
+    printf 'Nom          : %s\n' "$(hostname 2>/dev/null || cat /etc/hostname)"
+    printf 'Noyau        : %s\n' "$(uname -r)"
+    printf 'Fedora       : %s\n' "$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-inconnu}")"
+    printf 'Uptime       : %s\n' "$(uptime -p 2>/dev/null || uptime)"
+    echo
+    echo "== Reseau =="
+    ip -brief address show scope global 2>/dev/null || true
+    printf 'Passerelle   : %s\n' "$(ip route show default 2>/dev/null | awk '{print $3; exit}')"
+    printf 'DNS          : %s\n' "$(awk '/^nameserver/{print $2}' /etc/resolv.conf 2>/dev/null | paste -sd' ' -)"
+    echo
+    echo "== Services PS5 =="
+    for u in ps5fan ps5boost docker ps5-network-setup ${app_unit:+"$app_unit"}; do
+        printf '%-20s %s\n' "$u" "$(systemctl is-active "$u" 2>/dev/null || true)"
+    done
+    printf 'Veille        : %s\n' "$(systemctl is-enabled sleep.target 2>&1 | head -1)"
+    echo
+    echo "== Serveur web =="
+    printf 'Application  : %s\n' "${app:-aucune}"
+    if command -v docker >/dev/null 2>&1; then
+        docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}' 2>/dev/null \
+            || echo "Docker est installe mais ne repond pas (sudo systemctl status docker)."
+    else
+        echo "Docker non installe."
+    fi
+    echo
+    echo "== Disque / memoire =="
+    df -h / /boot/efi 2>/dev/null || df -h /
+    free -h 2>/dev/null || true
+    SCRIPT
+    chmod 0755 /usr/local/sbin/ps5-status
+
+    cat > /usr/local/sbin/ps5-logs <<'SCRIPT'
+    #!/bin/bash
+    # ps5-logs [-f] [docker|web|boot|service] - journaux utiles du serveur.
+    #   ps5-logs             resume des services PS5, Docker et application
+    #   ps5-logs docker      journal de Docker
+    #   ps5-logs web         journal de l'application web (Runtipi ou Cosmos)
+    #   ps5-logs boot        journal de demarrage (dmesg)
+    #   ps5-logs <service>   journal d'un service systemd
+    set -u
+    follow=""
+    if [ "${1:-}" = "-f" ]; then follow="-f"; shift; fi
+    app=$(cat /etc/ps5/server-app 2>/dev/null || true)
+    case "$app" in
+        runtipi) app_unit=ps5-runtipi ;;
+        cosmos)  app_unit=CosmosCloud ;;
+        *)       app_unit="" ;;
+    esac
+    case "${1:-}" in
+        "")
+            journalctl -n 40 --no-pager -u docker -u ps5fan -u ps5boost \
+                -u ps5-network-setup -u sshd ${app_unit:+-u "$app_unit"} 2>/dev/null \
+                || journalctl -n 40 --no-pager
+            ;;
+        docker) journalctl $follow -u docker -n 100 --no-pager ;;
+        web|app)
+            if [ "$app" = cosmos ]; then
+                if [ -n "$follow" ]; then
+                    journalctl $follow -u CosmosCloud -n 100 --no-pager
+                else
+                    journalctl -u CosmosCloud -n 100 --no-pager
+                    echo
+                    echo "== /var/lib/cosmos/cosmos.log =="
+                    tail -n 40 /var/lib/cosmos/cosmos.log 2>/dev/null || true
+                fi
+            elif [ "$app" = runtipi ]; then
+                journalctl $follow -u ps5-runtipi -n 100 --no-pager
+            else
+                echo "Aucune application web configuree." >&2
+            fi
+            ;;
+        boot) dmesg 2>/dev/null | tail -n 100 || true ;;
+        *) journalctl $follow -u "$1" -n 100 --no-pager ;;
+    esac
+    SCRIPT
+    chmod 0755 /usr/local/sbin/ps5-logs
+
+    cat > /usr/local/sbin/ps5-backup <<'SCRIPT'
+    #!/bin/bash
+    # ps5-backup - archive les configurations dans /var/backups/ps5.
+    # Les images et volumes Docker ne sont pas inclus.
+    set -u
+    SELF=/usr/local/sbin/ps5-backup
+    if [ "$(id -u)" -ne 0 ]; then
+        exec sudo -- "$SELF" "$@"
+    fi
+    DEST=/var/backups/ps5
+    install -d -m 0700 "$DEST"
+    stamp=$(date -u '+%Y%m%d-%H%M%S')
+    archive="$DEST/ps5-backup-$stamp.tar.gz"
+    paths=()
+    for p in /etc /home/ps5 /opt/runtipi /opt/cosmos /var/lib/cosmos; do
+        [ -e "$p" ] && paths+=("$p")
+    done
+    [ ${#paths[@]} -gt 0 ] || { echo "Rien a sauvegarder." >&2; exit 1; }
+    rc=0
+    tar --warning=no-file-changed -czf "$archive" \
+        --exclude='*/.cache/*' --exclude='*/cache/*' "${paths[@]}" 2>/dev/null || rc=$?
+    # tar renvoie 1 si un fichier a change pendant la lecture : archive valide.
+    if [ "$rc" -gt 1 ] || [ ! -s "$archive" ]; then
+        rm -f "$archive"
+        echo "Echec de la sauvegarde." >&2
+        exit 1
+    fi
+    chmod 0600 "$archive"
+    echo "Sauvegarde : $archive"
+    ls -lh "$archive"
+    echo "Note : les images et volumes Docker ne sont pas inclus."
+    SCRIPT
+    chmod 0755 /usr/local/sbin/ps5-backup
+
+    for cmd in ps5-net ps5-update ps5-status ps5-logs ps5-backup; do
+        ln -sf "/usr/local/sbin/$cmd" "/usr/local/bin/$cmd" 2>/dev/null || true
+    done
+
+    # ps5 dans le groupe docker pour utiliser « docker ps » sans sudo.
+    if getent group docker >/dev/null 2>&1; then
+        usermod -aG docker ps5 || true
+    fi
+  app_shell: |-
+    # --- Shell de la console : accueil + adresse IP ---
+    cat > /home/ps5/.bash_profile <<'EOF'
+    # ~/.bash_profile - console PS5 : accueil + adresse IP
+    if [ -r ~/.bashrc ]; then
+        . ~/.bashrc
+    fi
+    if [ -t 0 ] && [ -t 1 ]; then
+        setterm --blank 0 --powersave off 2>/dev/null || true
+        clear
+        if [ -r /etc/ps5/motd ]; then
+            cat /etc/ps5/motd
+        fi
+        echo
+        ip=$(ip -brief address show scope global 2>/dev/null | awk '{print $3}' | cut -d/ -f1 | head -1)
+        if [ -n "$ip" ]; then
+            echo "  Adresse IP : $ip   ->   http://$ip"
+        else
+            echo "  Adresse IP : pas encore d'adresse (DHCP en cours : sudo systemctl status ps5-network-setup)"
+        fi
+        echo
+    fi
+    EOF
+    chown ps5:ps5 /home/ps5/.bash_profile
+    chmod 0644 /home/ps5/.bash_profile
+  app_network: |-
+    # --- Reseau : auto-configuration au boot (DHCP sur toutes les cartes) ---
+    # NetworkManager cree un profil par carte, mais un profil absent ou en
+    # echec laisse la machine sans adresse : on force un profil DHCP
+    # autoconnect par interface filaire, on allume la radio WiFi, puis on
+    # attend une IP (avec dhclient en dernier recours).
+    # Un profil passe en IP fixe par « ps5-net static » n'est pas modifie :
+    # il est reutilise tel quel au boot. Journal : /var/log/ps5-network.log
+    install -d /etc/NetworkManager/conf.d
+    cat > /etc/NetworkManager/conf.d/99-ps5.conf <<'EOF'
+    [connectivity]
+    enabled=false
+    EOF
+    cat > /usr/local/sbin/ps5-network-setup <<'SCRIPT'
+    #!/bin/bash
+    # ps5-network-setup - auto-configuration reseau du boot.
+    set -u
+    LOG=/var/log/ps5-network.log
+    log() { printf '%s %s\n' "$(date -u '+%F %T')" "$*" >>"$LOG"; }
+    : >"$LOG"
+
+    systemctl start NetworkManager 2>/dev/null || true
+    for i in $(seq 1 20); do
+        [ "$(nmcli -t -f RUNNING general 2>/dev/null)" = running ] && break
+        sleep 1
+    done
+
+    eth_devs() {
+        nmcli -t -f DEVICE,TYPE device 2>/dev/null \
+            | awk -F: '$2=="ethernet" && $1!="" {print $1}'
+    }
+
+    has_ip() {
+        ip -brief address show scope global 2>/dev/null | grep -q ' inet '
+    }
+
+    # Un profil DHCP autoconnect par carte filaire.
+    for dev in $(eth_devs); do
+        nmcli device set "$dev" managed yes >>"$LOG" 2>&1 || true
+        if nmcli -t -f NAME,DEVICE connection show 2>/dev/null | grep -q ":${dev}$"; then
+            log "profil existant pour $dev"
+        else
+            nmcli connection add type ethernet ifname "$dev" \
+                con-name "PS5-Ethernet-$dev" ipv4.method auto \
+                ipv6.method auto autoconnect yes >>"$LOG" 2>&1 || true
+            log "profil DHCP cree pour $dev"
+        fi
+        nmcli device connect "$dev" >>"$LOG" 2>&1 || true
+    done
+
+    # WiFi interne : radio allumee, autoconnexion des profils connus.
+    rfkill unblock all 2>/dev/null || true
+    nmcli radio wifi on 2>/dev/null || true
+    for name in $(nmcli -t -f NAME,TYPE connection show 2>/dev/null \
+            | awk -F: '$2=="802-11-wireless" {print $1}'); do
+        nmcli connection modify "$name" connection.autoconnect yes >>"$LOG" 2>&1 || true
+    done
+
+    # Attente d'une adresse (DHCP peut prendre quelques secondes).
+    for i in $(seq 1 25); do
+        has_ip && break
+        sleep 1
+    done
+
+    # Dernier recours si NetworkManager n'a rien obtenu.
+    if ! has_ip; then
+        for dev in $(eth_devs); do
+            log "dhclient de secours sur $dev"
+            timeout 20 dhclient -1 "$dev" >>"$LOG" 2>&1 || true
+        done
+    fi
+
+    log "etat=$(nmcli -t -f STATE general 2>/dev/null) ip=$(ip -brief address show scope global 2>/dev/null | tr '\n' ' ')"
+    exit 0
+    SCRIPT
+    chmod 0755 /usr/local/sbin/ps5-network-setup
+    cat > /etc/systemd/system/ps5-network-setup.service <<'EOF'
+    [Unit]
+    Description=PS5 network auto-configuration (DHCP autoconnect)
+    Wants=NetworkManager.service
+    After=NetworkManager.service ps5-iw620.service
+    Before=network-online.target
+
+    [Service]
+    Type=oneshot
+    ExecStart=/usr/local/sbin/ps5-network-setup
+    RemainAfterExit=yes
+
+    [Install]
+    WantedBy=multi-user.target
+    EOF
+    systemctl enable ps5-network-setup.service
+  app_console_getty: |-
+    # --- Console : filet de securite si aucun getty n'est visible ---
+    # Verifie la console active (ttyTitania0 ou tty1) et y lance un agetty
+    # autologin ps5 si aucun n'y tourne.
+    cat > /usr/local/sbin/ps5-console-getty <<'SCRIPT'
+    #!/bin/bash
+    set -u
+    sleep 5
+    active=""
+    for t in $(cat /sys/class/tty/console/active 2>/dev/null); do
+        case "$t" in
+            tty0|"") continue ;;
+        esac
+        [ -c "/dev/$t" ] || continue
+        active="$t"
+        break
+    done
+    [ -n "$active" ] || active=tty1
+    while :; do
+        if pgrep -f "agetty.*${active}" >/dev/null 2>&1; then
+            sleep 10
+            continue
+        fi
+        /sbin/agetty --autologin ps5 --noclear "$active" linux || sleep 3
+    done
+    SCRIPT
+    chmod 0755 /usr/local/sbin/ps5-console-getty
+    cat > /etc/systemd/system/ps5-console.service <<'EOF'
+    [Unit]
+    Description=PS5 console autologin (active console)
+    After=systemd-user-sessions.service getty.target
+
+    [Service]
+    Type=simple
+    ExecStart=/usr/local/sbin/ps5-console-getty
+    Restart=always
+    RestartSec=2
+
+    [Install]
+    WantedBy=multi-user.target
+    EOF
+    systemctl enable ps5-console.service
+  app_extra_packages: ''
+  app_motd: ''
+  app_install: ''

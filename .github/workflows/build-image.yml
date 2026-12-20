@@ -51,8 +51,12 @@ on:
         description: 'fedora-minimal_setup — CLI/SSH + menu d''installation de bureau (ps5-fedora-minimal_setup)'
         type: boolean
         default: false
-      fedora-server_setup:
-        description: 'fedora-server_setup — serveur console/SSH : Runtipi ou Cosmos Cloud, noyau custom (ps5-fedora-server_setup)'
+      fedora-runtipi:
+        description: 'fedora-runtipi — serveur Runtipi préinstallé, noyau custom (ps5-fedora-runtipi)'
+        type: boolean
+        default: false
+      fedora-cosmos:
+        description: 'fedora-cosmos — serveur Cosmos Cloud préinstallé, noyau custom (ps5-fedora-cosmos)'
         type: boolean
         default: false
       fedora-miraclewm_edition:
@@ -611,7 +615,8 @@ jobs:
               *niri*)                             echo "🧊 Niri" ;;
               *miracle*)                          echo "🪄 MiracleWM" ;;
               *minimal*)                          echo "⚫ Minimal" ;;
-              *server*)                           echo "🗄️ Serveur" ;;
+              *runtipi*)                          echo "🧩 Runtipi" ;;
+              *cosmos*)                           echo "☁️ Cosmos Cloud" ;;
               *)                                  echo "🐧 Standard" ;;
             esac
           }

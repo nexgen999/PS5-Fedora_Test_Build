@@ -119,14 +119,17 @@ editions built by one CI run are published together in the `ps5-fedora-latest` r
 | Cinnamon | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` | Cinnamon (X11) with LightDM autologin |
 | Budgie | `fedora-budgie_edition.yaml` | `ps5-fedora-budgie_edition` | Budgie (Wayland labwc or Xorg) with SDDM autologin |
 | Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | CLI/SSH console with autologin + first-boot menu to install any Fedora desktop and switch to `graphical.target` |
-| Server | `fedora-server_setup.yaml` | `ps5-fedora-server_setup` | Console/SSH server, no desktop: Docker, custom PS5 kernel (netfilter/Docker), DHCP + static IP menu, install Runtipi or Cosmos Cloud, Fedora updates and maintenance commands |
+| Runtipi | `fedora-runtipi.yaml` | `ps5-fedora-runtipi` | Console/SSH server, no desktop: Docker + Runtipi preinstalled and started at boot, custom PS5 kernel (netfilter/Docker), automatic DHCP, web UI on port 80, maintenance commands |
+| Cosmos Cloud | `fedora-cosmos.yaml` | `ps5-fedora-cosmos` | Console/SSH server, no desktop: Docker + Cosmos Cloud preinstalled and started at boot, custom PS5 kernel (netfilter/Docker), automatic DHCP, web UI on port 80, maintenance commands |
 
 
 ```bash
 ./build_image.sh --distro fedora --variant fedora-minimal_setup
 # -> output/ps5-fedora-minimal_setup.img
-./build_image.sh --distro fedora --variant fedora-server_setup
-# -> output/ps5-fedora-server_setup.img
+./build_image.sh --distro fedora --variant fedora-runtipi
+# -> output/ps5-fedora-runtipi.img
+./build_image.sh --distro fedora --variant fedora-cosmos
+# -> output/ps5-fedora-cosmos.img
 ```
 
 ### Adding a new edition

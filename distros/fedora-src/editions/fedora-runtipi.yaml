@@ -1,0 +1,131 @@
+# Fedora serveur Runtipi preinstalle (console + SSH, sans bureau) pour PS5.
+# Docker, noyau custom, DHCP automatique et Runtipi installe et lance au boot.
+includes:
+- apps_common.yml
+package_groups:
+- base
+image:
+  name: ps5-fedora-runtipi
+  description: Fedora PS5 Runtipi server - console + SSH, Docker and Runtipi preinstalled and started at boot, custom PS5 kernel (netfilter/Docker), automatic DHCP, web interface on http://<IP>
+packages_exclude:
+- xorg-x11-server-Xwayland
+- libinput
+actions:
+- trigger: post-packages
+  action: |-
+    #!/bin/bash
+    set -eux
+
+    {{app_base_services}}
+
+    {{app_console}}
+
+    {{ps5_linux_tools}}
+
+    {{app_docker}}
+
+    {{firmware_amd}}
+
+    {{app_extra_packages}}
+- trigger: post-files
+  action: |-
+    #!/bin/bash
+    set -eux
+
+    {{grow_rootfs}}
+
+    {{selinux}}
+
+    {{default_user}}
+
+    {{app_tools}}
+
+    {{app_shell}}
+
+    {{app_motd}}
+
+    {{zram}}
+
+    {{no_sleep}}
+
+    {{no_sleep_end}}
+
+    {{fan_boost}}
+
+    {{custom_kernel_rpm}}
+
+    {{app_custom_kernel}}
+
+    {{internal_wifi}}
+
+    {{app_network}}
+
+    {{app_console_getty}}
+
+    {{app_install}}
+blocks:
+  app_extra_packages: |-
+    # Runtipi telecharge ses images Docker au premier demarrage.
+    true
+  app_motd: |-
+    # --- Accueil ---
+    install -d /etc/ps5
+    printf 'runtipi\n' > /etc/ps5/server-app
+    cat > /etc/ps5/motd <<'EOF'
+    ==============================================================
+      PS5 Fedora - serveur Runtipi (console / SSH)
+    ==============================================================
+      Utilisateur : ps5     mot de passe : ps5     sudo : sans mot de passe
+
+      Interface     : http://<IP>  (Runtipi demarre tout seul au boot)
+      Etat Runtipi  : sudo systemctl status ps5-runtipi
+      Logs Runtipi  : sudo journalctl -u ps5-runtipi -n 80 --no-pager
+      Conteneurs    : docker ps
+      Reseau        : sudo ps5-net (IP fixe / DHCP)   nmtui pour le Wi-Fi
+      Mises a jour  : sudo ps5-update
+      Etat serveur  : ps5-status
+      Journaux      : ps5-logs [docker|web|boot|service]
+      Sauvegarde    : sudo ps5-backup
+      Eteindre      : sudo poweroff   (si bloque : sudo poweroff -f)
+    EOF
+    chmod 0644 /etc/ps5/motd
+  app_install: |-
+    # --- Runtipi preinstalle ---
+    # Meme telechargement que le script officiel (setup.runtipi.io), sans
+    # lancer Docker pendant la construction de l'image : le service
+    # ps5-runtipi lance Runtipi au premier demarrage.
+    RUNTIPI_DIR=/opt/runtipi
+    install -d -m 0755 "$RUNTIPI_DIR"
+    curl -fL --retry 5 --retry-delay 3 -o "$RUNTIPI_DIR/runtipi-cli.tar.gz" \
+        "https://github.com/runtipi/runtipi/releases/latest/download/runtipi-cli-linux-x86_64.tar.gz"
+    tar -xzf "$RUNTIPI_DIR/runtipi-cli.tar.gz" -C "$RUNTIPI_DIR"
+    rm -f "$RUNTIPI_DIR/runtipi-cli.tar.gz"
+    if [ -f "$RUNTIPI_DIR/runtipi-cli-linux-x86_64" ]; then
+        mv -f "$RUNTIPI_DIR/runtipi-cli-linux-x86_64" "$RUNTIPI_DIR/runtipi-cli"
+    fi
+    chmod 0755 "$RUNTIPI_DIR/runtipi-cli"
+    [ -x "$RUNTIPI_DIR/runtipi-cli" ] || { echo "ERREUR: runtipi-cli absent apres extraction"; exit 1; }
+    "$RUNTIPI_DIR/runtipi-cli" version 2>&1 | tee -a /var/log/ps5-build-runtipi.log || true
+
+    cat > /etc/systemd/system/ps5-runtipi.service <<'EOF'
+    [Unit]
+    Description=Runtipi (PS5)
+    Wants=network-online.target docker.service
+    After=network-online.target ps5-network-setup.service docker.service
+    Requires=docker.service
+
+    [Service]
+    Type=oneshot
+    RemainAfterExit=yes
+    WorkingDirectory=/opt/runtipi
+    ExecStartPre=-/opt/runtipi/runtipi-cli stop
+    ExecStart=/opt/runtipi/runtipi-cli start
+    ExecStop=/opt/runtipi/runtipi-cli stop
+    TimeoutStartSec=1200
+    Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+    [Install]
+    WantedBy=multi-user.target
+    EOF
+    chmod 0644 /etc/systemd/system/ps5-runtipi.service
+    systemctl enable ps5-runtipi.service
