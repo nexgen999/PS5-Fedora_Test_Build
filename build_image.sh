@@ -11,7 +11,7 @@ CLEAN=false
 IMG_SIZE=12000
 KERNEL_ONLY=false
 PRINT_NAME=false
-PATCHES_REF="kernel-7.3.3-361baee"
+PATCHES_REF="kernel-7.3.3-770c0a6"
 
 MULTI_DISTROS="ubuntu2604 arch cachyos"
 
