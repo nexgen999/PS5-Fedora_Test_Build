@@ -57,6 +57,67 @@ polkit.addRule(function(action, subject) {
 EOF
 ```
 
+## Caractères manquants (carrés noirs avec « ? »)
+
+L'image n'installe qu'une petite partie des polices Fedora : DejaVu Sans,
+Liberation, Inter, Noto Color Emoji et Noto Sans Symbols. Il manque le jeu de
+polices par défaut de Fedora (Noto Sans, Noto Serif, Noto Sans Mono, Noto Sans
+Math, Noto Sans Symbols 2, Cantarell, STIX) et Symbola. Un caractère absent de
+toutes les polices installées s'affiche alors en carré noir avec « ? ».
+
+Installer les polices manquantes sur la PS5 :
+
+```bash
+sudo dnf install -y --skip-unavailable \
+    google-noto-sans-vf-fonts \
+    google-noto-serif-vf-fonts \
+    google-noto-sans-mono-vf-fonts \
+    google-noto-sans-math-fonts \
+    google-noto-sans-symbols-2-fonts \
+    google-noto-sans-symbols-vf-fonts \
+    google-noto-color-emoji-fonts \
+    stix-fonts \
+    abattis-cantarell-vf-fonts \
+    gdouros-symbola-fonts \
+    dejavu-serif-fonts \
+    dejavu-sans-mono-fonts \
+    liberation-fonts \
+    rsms-inter-fonts
+sudo fc-cache -f
+fc-cache -f
+```
+
+Puis fermer les applications et se déconnecter/reconnecter (ou redémarrer) :
+
+```bash
+sudo reboot
+```
+
+Vérifier :
+
+```bash
+fc-match sans-serif
+fc-match monospace
+fc-match emoji
+fc-list | wc -l
+```
+
+Les polices renvoyées doivent exister (Noto, DejaVu...) et `fc-list` doit lister
+plusieurs centaines de polices.
+
+Si des carrés restent sur des textes en arabe, hébreu, hindi, thaï, etc. :
+
+```bash
+sudo dnf install -y --skip-unavailable default-fonts-other
+sudo fc-cache -f
+```
+
+Pour le chinois, le japonais ou le coréen : `sudo dnf install -y
+default-fonts-cjk` (téléchargement plus gros). Si les carrés sont dans le
+terminal et remplacent des icônes de prompt (Powerline / Nerd Font), il faut une
+police Nerd Font ; `fc-list | grep -i nerd` indique si une telle police est
+présente.
+
 ## À savoir
 
 - **L'interface de Sinty reste en anglais** : ses paquets ne contiennent aucun
