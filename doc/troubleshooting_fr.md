@@ -74,7 +74,7 @@ en découlent presque toujours.
 | Installation d'un bureau impossible depuis le menu | `dnf` sans accès Internet ou groupe indisponible | `sudo ps5-desktop-setup --list`, journal `/var/log/ps5-desktop-setup.log`, `sudo dnf makecache` puis relancer |
 | Ventilateur/boost inactifs | `systemctl status ps5fan ps5boost`, `ps5_control --fan on` | le binaire est dans `/usr/local/sbin/ps5_control`, services oneshot |
 | Applications PS5 Fedora absentes (First Run Assistant, Gaming Center, System Manager) | `ls /usr/share/applications | grep -i ps5` | les blocs d'installation sont dans `post-files` ; `update-desktop-database` ; relancer avec `ps5-first-run`, `emu-center`, `ps5-system-manager` |
-| Sinty Desktop ne démarre pas | `systemctl status sddm`, `ls /usr/share/wayland-sessions` | `Session=singularity` dans `/etc/sddm.conf.d/autologin.conf`, paquet `singularity-desktop` présent, `adwaita-icon-theme` installé ; journal `journalctl -b -u sddm` |
+| Sinty Desktop ne démarre pas | `systemctl status singularity-greeter`, `ls /usr/share/wayland-sessions` | autologin `[initial_session]` dans `/usr/share/singularity/greetd.toml` (`command = "/usr/bin/singularity-session compositor"`, `user = "ps5"`), paquet `singularity-desktop` présent, `adwaita-icon-theme` installé ; journal `journalctl -b -u singularity-greeter` |
 | Mauvaise résolution / pas de Vulkan | `vulkaninfo --summary`, `journalctl -b -u gdm` (ou `-u sddm`) | la pile Mesa/amdgl est dans le socle minimal depuis cette version ; un « failed to create GBM buffer » indique un paquet Mesa manquant |
 
 Commandes de diagnostic utiles :

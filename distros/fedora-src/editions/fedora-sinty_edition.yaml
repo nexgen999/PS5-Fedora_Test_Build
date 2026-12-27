@@ -12,32 +12,43 @@ blocks:
     # installation du bureau complet (singularity-desktop = bureau + les
     # applications). Mêmes étapes que le script officiel install.sh, sans
     # l'invite interactive qui n'existe pas pendant la construction.
+    # Sinty fournit son propre écran de connexion (singularity-greeter, sur
+    # greetd) : SDDM n'est pas installé.
     curl -fsSL --retry 5 --retry-delay 3 \
         https://singularityos-lab.github.io/packaging/singularity-fedora.repo \
         -o /etc/yum.repos.d/singularity.repo
     dnf makecache || true
     dnf install -y --setopt=install_weak_deps=True singularity-desktop
-    dnf install -y --skip-unavailable adwaita-icon-theme sddm sddm-wayland-generic \
-        xorg-x11-server-Xorg xorg-x11-drv-amdgpu xorg-x11-drv-libinput || true
+    dnf install -y --skip-unavailable adwaita-icon-theme || true
     [ -x /usr/bin/singularity-labwc-session ] \
         || { echo "ERREUR: Sinty Desktop absent (singularity-labwc-session introuvable)"; exit 1; }
     [ -f /usr/share/wayland-sessions/singularity.desktop ] \
         || { echo "ERREUR: session Wayland singularity.desktop absente"; exit 1; }
+    [ -x /usr/bin/singularity-greeter ] \
+        || { echo "ERREUR: écran de connexion Sinty absent (singularity-greeter introuvable)"; exit 1; }
+    [ -f /usr/share/singularity/greetd.toml ] \
+        || { echo "ERREUR: configuration greetd de Sinty absente (/usr/share/singularity/greetd.toml)"; exit 1; }
   session_graphics: |-
     # --- Session graphique (Sinty Wayland, CUPS, Bluetooth) ---
     enable_unit cups
-    enable_unit sddm
+    # Écran de connexion de Sinty (greetd) : c'est lui le gestionnaire de session.
+    enable_unit singularity-greeter
     enable_unit bluetooth.service
     systemctl set-default graphical.target
   autologin: |-
-    # --- Autologin SDDM (Sinty Desktop) ---
-    mkdir -p /etc/sddm.conf.d
-    cat > /etc/sddm.conf.d/autologin.conf <<'EOF'
-    [Autologin]
-    User=ps5
-    Session=singularity
-    Relogin=true
+    # --- Autologin Sinty (greetd) ---
+    # L'écran de connexion de Sinty reste le gestionnaire de session
+    # (singularity-greeter.service, greetd --config /usr/share/singularity/greetd.toml).
+    # greetd démarre la session ps5 une fois au boot ([initial_session]) ; après
+    # une déconnexion, l'écran de connexion Sinty réapparaît (default_session).
+    if ! grep -q '^\[initial_session\]' /usr/share/singularity/greetd.toml; then
+        cat >> /usr/share/singularity/greetd.toml <<'EOF'
+
+    [initial_session]
+    command = "/usr/bin/singularity-session compositor"
+    user = "ps5"
     EOF
+    fi
 
     mkdir -p /home/ps5/.config
     chown -R ps5:ps5 /home/ps5

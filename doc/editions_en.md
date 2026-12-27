@@ -23,7 +23,7 @@ lands in **a single release**. The image name and archive names come from `image
 | Sway | `fedora-sway_edition.yaml` | `ps5-fedora-sway_edition` | 137 | Sway (Wayland) | SDDM |
 | Niri | `fedora-niri_edition.yaml` | `ps5-fedora-niri_edition` | 137 | Niri (Wayland) | SDDM |
 | Miracle WM | `fedora-miraclewm_edition.yaml` | `ps5-fedora-miraclewm_edition` | 137 | Miracle WM (Wayland) | SDDM |
-| Sinty | `fedora-sinty_edition.yaml` | `ps5-fedora-sinty_edition` | 137 | Sinty Desktop (Wayland, labwc) + 52 apps | SDDM + autologin |
+| Sinty | `fedora-sinty_edition.yaml` | `ps5-fedora-sinty_edition` | 137 | Sinty Desktop (Wayland, labwc) + 52 apps | Sinty login screen (greetd) + autologin |
 | Cinnamon | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` | 148 | Cinnamon (X11) | LightDM + autologin |
 | Budgie | `fedora-budgie_edition.yaml` | `ps5-fedora-budgie_edition` | 148 | Budgie (Wayland labwc, Xorg available) | SDDM + autologin |
 | Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 72 | none at first (CLI + desktop installer menu) | console (autologin) / SSH |
@@ -164,19 +164,22 @@ Two commands are shown on the site; the **second one** (add the `.repo` file, th
 block the image build.
 
 - **Session**: `/usr/share/wayland-sessions/singularity.desktop`
-  (`singularity-labwc-session`), started by **SDDM** with `ps5` autologin
-  (`Session=singularity` in `/etc/sddm.conf.d/autologin.conf`).
-- **Added dependencies**: `adwaita-icon-theme` (desktop icons), `sddm`,
-  `sddm-wayland-generic`, `xorg-x11-server-Xorg`, `xorg-x11-drv-amdgpu`,
-  `xorg-x11-drv-libinput` (X11 fallback for the greeter).
+  (`singularity-session compositor`), with the **Sinty login screen**
+  (`singularity-greeter.service`, on greetd) as the display manager.
+  `ps5` autologin goes through greetd: `[initial_session]` in
+  `/usr/share/singularity/greetd.toml` starts `/usr/bin/singularity-session compositor`
+  at boot; after a logout, the Sinty login screen comes back. SDDM is not installed.
+- **Added dependency**: `adwaita-icon-theme` (desktop icons). The login screen,
+  greetd and the session come from the Sinty repository.
 - **Custom PS5 kernel by default**: the build's PS5 kernel (compiled from
   `ps5-linux-patches`, installed from `/opt/rpms` by `custom_kernel_rpm`), like every
   Fedora edition — no stock Fedora kernel is used.
 - The rest of the PS5 `post-files` applies: fan/boost ON, internal WiFi, zram, SELinux
   disabled, sleep disabled, PS5 tools, **First Run Assistant**, **Gaming Center** and
   **System Manager**.
-- Checks: the build fails if `singularity-labwc-session` or `singularity.desktop` is
-  missing (no image without a desktop).
+- Checks: the build fails if `singularity-labwc-session`, `singularity.desktop`,
+  `singularity-greeter` or `/usr/share/singularity/greetd.toml` is missing (no image
+  without a desktop or login screen).
 
 ## X11 / Budgie family (148 listed packages)
 

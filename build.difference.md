@@ -329,7 +329,7 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | Runtipi preinstalle |  |  |  |  |  |  |  |  |  | ✓ |  |  |  |
 | Sinty Desktop (Wayland) à la place de GNOME |  |  |  |  |  |  |  |  |  |  | ✓ |  |  |
 | Session graphique (Sinty Wayland, CUPS, Bluetooth) |  |  |  |  |  |  |  |  |  |  | ✓ |  |  |
-| Autologin SDDM (Sinty Desktop) |  |  |  |  |  |  |  |  |  |  | ✓ |  |  |
+| Autologin Sinty (greetd) |  |  |  |  |  |  |  |  |  |  | ✓ |  |  |
 | Sway (Wayland, tiling) à la place de GNOME |  |  |  |  |  |  |  |  |  |  |  | ✓ |  |
 | Session graphique (Sway Wayland, CUPS, Bluetooth) |  |  |  |  |  |  |  |  |  |  |  | ✓ |  |
 | Autologin SDDM (Sway) |  |  |  |  |  |  |  |  |  |  |  | ✓ |  |
@@ -392,7 +392,7 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 ### `sinty_edition` — `ps5-fedora-sinty_edition`
 
 - **Paquets retirés de la base** : 62 (voir le tableau)
-- **Blocs propres à l'édition** : Sinty Desktop (Wayland) à la place de GNOME, Session graphique (Sinty Wayland, CUPS, Bluetooth), Autologin SDDM (Sinty Desktop)
+- **Blocs propres à l'édition** : Sinty Desktop (Wayland) à la place de GNOME, Session graphique (Sinty Wayland, CUPS, Bluetooth), Autologin Sinty (greetd)
 
 ### `sway_edition` — `ps5-fedora-sway_edition`
 

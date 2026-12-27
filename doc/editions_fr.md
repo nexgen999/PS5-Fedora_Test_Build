@@ -24,7 +24,7 @@ l'image et des archives vient de `image.name`.
 | Sway | `fedora-sway_edition.yaml` | `ps5-fedora-sway_edition` | 137 | Sway (Wayland) | SDDM |
 | Niri | `fedora-niri_edition.yaml` | `ps5-fedora-niri_edition` | 137 | Niri (Wayland) | SDDM |
 | Miracle WM | `fedora-miraclewm_edition.yaml` | `ps5-fedora-miraclewm_edition` | 137 | Miracle WM (Wayland) | SDDM |
-| Sinty | `fedora-sinty_edition.yaml` | `ps5-fedora-sinty_edition` | 137 | Sinty Desktop (Wayland, labwc) + 52 apps | SDDM + autologin |
+| Sinty | `fedora-sinty_edition.yaml` | `ps5-fedora-sinty_edition` | 137 | Sinty Desktop (Wayland, labwc) + 52 apps | Écran de connexion Sinty (greetd) + autologin |
 | Cinnamon | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` | 148 | Cinnamon (X11) | LightDM + autologin |
 | Budgie | `fedora-budgie_edition.yaml` | `ps5-fedora-budgie_edition` | 148 | Budgie (Wayland labwc, Xorg dispo) | SDDM + autologin |
 | Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 72 | aucune au départ (CLI + menu d'installation) | console (autologin) / SSH |
@@ -179,19 +179,23 @@ fait exactement ce que fait le script `install.sh`, sans son invite interactive
 `Install it? [y/N]` qui bloquerait la construction de l'image.
 
 - **Session** : `/usr/share/wayland-sessions/singularity.desktop`
-  (`singularity-labwc-session`), démarrée par **SDDM** avec autologin `ps5`
-  (`Session=singularity` dans `/etc/sddm.conf.d/autologin.conf`).
-- **Dépendances ajoutées** : `adwaita-icon-theme` (icônes du bureau), `sddm`,
-  `sddm-wayland-generic`, `xorg-x11-server-Xorg`, `xorg-x11-drv-amdgpu`,
-  `xorg-x11-drv-libinput` (secours X11 pour le greeter).
+  (`singularity-session compositor`), avec l'**écran de connexion de Sinty**
+  (`singularity-greeter.service`, sur greetd) comme gestionnaire de session.
+  L'autologin `ps5` passe par greetd : `[initial_session]` dans
+  `/usr/share/singularity/greetd.toml` lance `/usr/bin/singularity-session compositor`
+  au boot ; après une déconnexion, l'écran de connexion Sinty réapparaît. SDDM n'est
+  pas installé.
+- **Dépendance ajoutée** : `adwaita-icon-theme` (icônes du bureau). L'écran de
+  connexion, greetd et la session viennent du dépôt Sinty.
 - **Noyau custom PS5 par défaut** : c'est le noyau PS5 de la build (compilé depuis
   `ps5-linux-patches`, installé depuis `/opt/rpms` par `custom_kernel_rpm`), comme dans
   toutes les éditions Fedora — aucun noyau Fedora standard n'est utilisé.
 - Le reste du post-files PS5 s'applique : fan/boost ON, WiFi interne, zram, SELinux
   désactivé, mise en veille désactivée, PS5 tools, **First Run Assistant**, **Gaming
   Center** et **System Manager**.
-- Vérifications : la build échoue si `singularity-labwc-session` ou
-  `singularity.desktop` manque (pas d'image sans bureau).
+- Vérifications : la build échoue si `singularity-labwc-session`, `singularity.desktop`,
+  `singularity-greeter` ou `/usr/share/singularity/greetd.toml` manque (pas d'image sans
+  bureau ni sans écran de connexion).
 
 ## Famille X11 / Budgie (148 paquets listés)
 

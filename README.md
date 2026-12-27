@@ -114,7 +114,7 @@ editions built by one CI run are published together in the `ps5-fedora-latest` r
 | Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` | Fedora Workstation complete: GNOME from `@workstation-product-environment`, Steam/gamescope/mangohud, RPM Fusion codecs, Flathub, Flatpark, Etcher, PS5 Fedora First Run Assistant, PS5 Fedora Gaming Center, PS5 Fedora System Manager, PS5 Hardware Control, fan/boost ON |
 | COSMIC | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` | COSMIC desktop (greetd/cosmic-greeter) instead of GNOME |
 | KDE Plasma | `fedora-kde_edition.yaml` | `ps5-fedora-kde_edition` | Plasma 6 (Wayland) + KDE apps, SDDM with Wayland greeter |
-| Sinty | `fedora-sinty_edition.yaml` | `ps5-fedora-sinty_edition` | Sinty Desktop (Wayland, labwc) with its 52 applications, SDDM autologin, custom PS5 kernel by default, First Run Assistant, Gaming Center, System Manager |
+| Sinty | `fedora-sinty_edition.yaml` | `ps5-fedora-sinty_edition` | Sinty Desktop (Wayland, labwc) with its 52 applications, Sinty login screen (greetd) with autologin, custom PS5 kernel by default, First Run Assistant, Gaming Center, System Manager |
 | Sway | `fedora-sway_edition.yaml` | `ps5-fedora-sway_edition` | Sway (tiling, wlroots) + Waybar/foot/rofi, SDDM Wayland greeter |
 | Niri | `fedora-niri_edition.yaml` | `ps5-fedora-niri_edition` | Niri (scrollable tiling) + Waybar/foot/fuzzel, SDDM Wayland greeter |
 | Miracle WM | `fedora-miraclewm_edition.yaml` | `ps5-fedora-miraclewm_edition` | Miracle WM (tiling on Mir) + Waybar, SDDM Wayland greeter |
