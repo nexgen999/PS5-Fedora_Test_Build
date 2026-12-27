@@ -75,7 +75,7 @@ REQUIRED_HINTS = (
     "kernel rpm",
     "WiFi",
     "Fan ON et Boost ON",
-    "PS5 Fedora Manager",
+    "First Run Assistant",
 )
 # Triggers purement système : tout y est toujours conservé.
 ALWAYS_TRIGGERS = ("post-unpack", "post-update")

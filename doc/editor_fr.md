@@ -75,7 +75,7 @@ grisée. La liste est définie par `REQUIRED_HINTS` dans le script :
 
 > RPM Fusion, Flathub, ps5-linux-tools, SSH & Services, Firmware AMD PS5,
 > grow-rootfs, SELinux, Utilisateur par défaut, zram, kernel rpm, WiFi,
-> Fan ON et Boost ON, PS5 Fedora Manager
+> Fan ON et Boost ON, First Run Assistant
 
 Conséquence pratique : pour rendre un nouveau script sélectionnable, il suffit
 d'ajouter un commentaire `# --- Titre ---` juste avant dans `common.yaml` ou dans le bloc de l'édition.

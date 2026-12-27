@@ -3,7 +3,7 @@ includes:
 - common_gnome_extra.yml
 image:
   name: ps5-fedora-workstation_gnome_edition
-  description: Fedora Workstation complete (GNOME via workstation-product-environment) for PS5 - Steam, RPM Fusion codecs, Flathub, Etcher, PS5 Fedora Manager, PS5 Hardware Control, fan/boost ON
+  description: Fedora Workstation complete (GNOME via workstation-product-environment) for PS5 - Steam, RPM Fusion codecs, Flathub, Etcher, PS5 Fedora First Run Assistant, Gaming Center, System Manager, PS5 Hardware Control, fan/boost ON
 packages_extra:
 - gnome-shell
 - gnome-session

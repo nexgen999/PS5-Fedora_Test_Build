@@ -1,0 +1,43 @@
+# Fedora Sinty Desktop (Wayland, labwc) pour PS5.
+package_groups:
+- base
+- desktop
+image:
+  name: ps5-fedora-sinty_edition
+  description: Fedora Sinty Desktop (Wayland) for PS5 - Sinty Desktop with its 52 default apps, custom PS5 kernel by default, PS5 tools, First Run Assistant, Gaming Center and System Manager
+blocks:
+  desktop_install: |-
+    # --- Sinty Desktop (Wayland) à la place de GNOME ---
+    # Dépôt Fedora officiel de Sinty Desktop (paquets pour Fedora 45), puis
+    # installation du bureau complet (singularity-desktop = bureau + les
+    # applications). Mêmes étapes que le script officiel install.sh, sans
+    # l'invite interactive qui n'existe pas pendant la construction.
+    curl -fsSL --retry 5 --retry-delay 3 \
+        https://singularityos-lab.github.io/packaging/singularity-fedora.repo \
+        -o /etc/yum.repos.d/singularity.repo
+    dnf makecache || true
+    dnf install -y --setopt=install_weak_deps=True singularity-desktop
+    dnf install -y --skip-unavailable adwaita-icon-theme sddm sddm-wayland-generic \
+        xorg-x11-server-Xorg xorg-x11-drv-amdgpu xorg-x11-drv-libinput || true
+    [ -x /usr/bin/singularity-labwc-session ] \
+        || { echo "ERREUR: Sinty Desktop absent (singularity-labwc-session introuvable)"; exit 1; }
+    [ -f /usr/share/wayland-sessions/singularity.desktop ] \
+        || { echo "ERREUR: session Wayland singularity.desktop absente"; exit 1; }
+  session_graphics: |-
+    # --- Session graphique (Sinty Wayland, CUPS, Bluetooth) ---
+    enable_unit cups
+    enable_unit sddm
+    enable_unit bluetooth.service
+    systemctl set-default graphical.target
+  autologin: |-
+    # --- Autologin SDDM (Sinty Desktop) ---
+    mkdir -p /etc/sddm.conf.d
+    cat > /etc/sddm.conf.d/autologin.conf <<'EOF'
+    [Autologin]
+    User=ps5
+    Session=singularity
+    Relogin=true
+    EOF
+
+    mkdir -p /home/ps5/.config
+    chown -R ps5:ps5 /home/ps5

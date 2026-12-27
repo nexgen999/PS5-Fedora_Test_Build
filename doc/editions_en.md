@@ -23,6 +23,7 @@ lands in **a single release**. The image name and archive names come from `image
 | Sway | `fedora-sway_edition.yaml` | `ps5-fedora-sway_edition` | 137 | Sway (Wayland) | SDDM |
 | Niri | `fedora-niri_edition.yaml` | `ps5-fedora-niri_edition` | 137 | Niri (Wayland) | SDDM |
 | Miracle WM | `fedora-miraclewm_edition.yaml` | `ps5-fedora-miraclewm_edition` | 137 | Miracle WM (Wayland) | SDDM |
+| Sinty | `fedora-sinty_edition.yaml` | `ps5-fedora-sinty_edition` | 137 | Sinty Desktop (Wayland, labwc) + 52 apps | SDDM + autologin |
 | Cinnamon | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` | 148 | Cinnamon (X11) | LightDM + autologin |
 | Budgie | `fedora-budgie_edition.yaml` | `ps5-fedora-budgie_edition` | 148 | Budgie (Wayland labwc, Xorg available) | SDDM + autologin |
 | Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 72 | none at first (CLI + desktop installer menu) | console (autologin) / SSH |
@@ -32,8 +33,8 @@ lands in **a single release**. The image name and archive names come from `image
 Package counts are what the **final YAML lists** (what [`build.difference.md`](../build.difference.md)
 shows); they include the shared `common.yaml` packages and the `common_gnome_extra.yml`
 extras for Base and Workstation. The alternative desktops (COSMIC, Plasma, Sway, Niri,
-Miracle WM) are installed from their comps group in `post-packages`, so the final image
-contains far more than those 137 packages.
+Miracle WM, Sinty) are installed from their comps group or their repository in
+`post-packages`, so the final image contains far more than those 137 packages.
 
 
 ## Shared Fedora base
@@ -55,7 +56,7 @@ Present in **every** Fedora image, whatever the edition:
   `moal` when needed and re-enables the radio.
 - **Fan ON + Boost ON**: `ps5fan.service` (`ps5_control --fan on`) and `ps5boost.service`
   (`ps5_control --boost on`), oneshot units identical to `ps5-linux-tools` (names used by
-  PS5 Fedora Manager), built from `ps5-linux-tools`.
+  the PS5 Fedora apps), built from `ps5-linux-tools`.
 - Growable rootfs (`grow-rootfs.service`), zram = half the RAM with zstd, SELinux disabled.
 - XWayland (`xorg-x11-server-Xwayland`) for X11 apps, polkit, portals, fonts,
   `bash-completion`.
@@ -66,8 +67,9 @@ Shared by all **except `minimal_setup`, `runtipi` and `cosmos`**:
 - RPM Fusion free + nonfree and codecs (`ffmpeg`, `gstreamer1-plugins-bad-freeworld`,
   `gstreamer1-plugins-ugly`), **Flathub** and **Flatpark** Flatpak repositories, Balena
   Etcher, 32-bit Mesa drivers (Steam/i686).
-- **PS5 Fedora Manager** (GTK4 app) and **PS5 Fedora Gaming Center**, installed under
-  `/usr/share/applications`.
+- **PS5 Fedora First Run Assistant**, **PS5 Fedora Gaming Center** and **PS5 Fedora
+  System Manager** (GTK4 apps), installed under `/usr/share/applications`; the assistant
+  opens on first boot to guide the rest of the setup.
 
 On GNOME editions (`image` and `fedora-workstation_gnome_edition`), `common_gnome_extra.yml`
 adds 5 packages (`dconf`, `unzip`, `gnome-menus`, `gnome-shell-extension-appindicator`,
@@ -87,8 +89,8 @@ on first boot.
 
 The reference: full GNOME, GNOME apps, mobile connectivity (GSConnect, MTP, SSHFS,
 ADB/Fastboot), printing/scanning, codecs, the full development toolchain, the gaming
-stack (Steam, Decky Loader), GNOME extensions, **PS5 Fedora Gaming Center** and **PS5
-Fedora Manager**. It publishes to the `ps5-fedora-latest` release.
+stack (Steam, Decky Loader), GNOME extensions, **PS5 Fedora First Run Assistant**,
+**PS5 Fedora Gaming Center** and **PS5 Fedora System Manager**. It publishes to the `ps5-fedora-latest` release.
 
 ### Workstation — `editions/fedora-workstation_gnome_edition.yaml` → `ps5-fedora-workstation_gnome_edition` (199 packages)
 
@@ -96,8 +98,9 @@ The reference Fedora Workstation on PS5: GNOME comes from its official comps gro
 `@workstation-product-environment` (the same way KDE, Cinnamon and Budgie use theirs),
 with an explicit check that `gnome-shell` is present. On top: Steam, Gamescope, MangoHud,
 GameMode, 32-bit Mesa, RPM Fusion codecs, Flathub, Flatpark, Balena Etcher, GNOME
-extensions, **PS5 Fedora Manager**, **PS5 Fedora Gaming Center**, **PS5 Hardware Control**
-(PyQt6 UI) and fan/boost enabled at boot. Pick it for "the complete Workstation".
+extensions, **PS5 Fedora First Run Assistant**, **PS5 Fedora Gaming Center**, **PS5 Fedora
+System Manager**, **PS5 Hardware Control** (PyQt6 UI) and fan/boost enabled at boot.
+Pick it for "the complete Workstation".
 
 Guaranteed fan ordering: `ps5-linux-tools` is built (`make`) and its binary copied to
 `/usr/local/sbin/ps5_control` in `post-packages` (its `install.sh` is not used: it runs
@@ -116,7 +119,7 @@ while copying the rootfs). `build_image.sh` applies that size on its own; an exp
 These five builds share an identical base: desktop infrastructure (portals, GVfs, polkit,
 PipeWire/WirePlumber, Mesa, NetworkManager and plugins), printing/scanning, mobile
 connectivity, the dev toolchain, FR/EN localisation + ibus, fonts, Firefox, Flatpak, and
-the whole PS5 `post-files` (fan/boost, manager, kernel rpm, internal WiFi, zram).
+the whole PS5 `post-files` (fan/boost, PS5 Fedora apps, kernel rpm, internal WiFi, zram).
 **GNOME is entirely absent** (no `gnome-shell`, `gdm`, `nautilus`, `gnome-keyring`, no
 GNOME apps).
 
@@ -145,6 +148,35 @@ Worth knowing:
 How to choose: **KDE** for the Qt ecosystem and graphical settings, **COSMIC** for a
 modern GNOME-like desktop, **Sway/Miracle WM** for i3-style tiling, **Niri** for
 scrollable tiling.
+
+## Sinty Desktop — `fedora-sinty_edition.yaml` → 137 listed packages
+
+The **Sinty Desktop** edition replaces GNOME with the [Sinty](https://sinty.dev/)
+desktop (Wayland, based on labwc) shipped with its **52 applications** (Files, Write,
+Spreadsheet, Slides, Photos, Music, Videos, Leafs terminal, Store, etc.). The desktop and
+its apps come from the official Sinty Fedora repository
+(`https://singularityos-lab.github.io/packaging/singularity-fedora.repo`, made for
+Fedora 45) and the `singularity-desktop` package.
+
+Two commands are shown on the site; the **second one** (add the `.repo` file, then
+`dnf install singularity-desktop`) is used in the build: it does exactly what the
+`install.sh` script does, without its interactive `Install it? [y/N]` prompt that would
+block the image build.
+
+- **Session**: `/usr/share/wayland-sessions/singularity.desktop`
+  (`singularity-labwc-session`), started by **SDDM** with `ps5` autologin
+  (`Session=singularity` in `/etc/sddm.conf.d/autologin.conf`).
+- **Added dependencies**: `adwaita-icon-theme` (desktop icons), `sddm`,
+  `sddm-wayland-generic`, `xorg-x11-server-Xorg`, `xorg-x11-drv-amdgpu`,
+  `xorg-x11-drv-libinput` (X11 fallback for the greeter).
+- **Custom PS5 kernel by default**: the build's PS5 kernel (compiled from
+  `ps5-linux-patches`, installed from `/opt/rpms` by `custom_kernel_rpm`), like every
+  Fedora edition — no stock Fedora kernel is used.
+- The rest of the PS5 `post-files` applies: fan/boost ON, internal WiFi, zram, SELinux
+  disabled, sleep disabled, PS5 tools, **First Run Assistant**, **Gaming Center** and
+  **System Manager**.
+- Checks: the build fails if `singularity-labwc-session` or `singularity.desktop` is
+  missing (no image without a desktop).
 
 ## X11 / Budgie family (148 listed packages)
 
@@ -176,7 +208,7 @@ kernel, fan/boost, internal WiFi, zram, grow-rootfs, `git`/`make`/`gcc` (needed 
 `mesa-libEGL`, `mesa-libgbm`, `mesa-libGL`, `mesa-vulkan-drivers`, `mesa-va-drivers`,
 `libinput`, `vulkan-tools`, `mesa-demos`, `xorg-x11-server-Xorg`,
 `xorg-x11-server-Xwayland`, `xorg-x11-drv-amdgpu`, `xorg-x11-drv-libinput`,
-`xorg-x11-xinit`). No Flatpak, no codecs, no manager.
+`xorg-x11-xinit`). No Flatpak, no codecs, no PS5 Fedora apps.
 
 The PS5 kernel puts the console on `ttyTitania0`, not on a classic VT: the `ps5` autologin
 is therefore set on the `getty@.service` **template** (and `serial-getty@.service`) so every
@@ -246,6 +278,7 @@ WiFi is configured with `nmtui` or `sudo nmcli device wifi connect <SSID>`.
 | Everything GNOME | Base (`ps5-fedora`) |
 | Complete Fedora Workstation (GNOME comps) | Workstation |
 | Non-GNOME Wayland desktop | KDE, COSMIC, Sway, Niri or Miracle WM |
+| Complete ready-to-use desktop with its 52 apps | Sinty |
 | Classic X11 desktop | Cinnamon |
 | Budgie desktop (Wayland on labwc) | Budgie |
 | Ready-to-use Runtipi web server, console/SSH | Runtipi |

@@ -51,6 +51,10 @@ on:
         description: 'fedora-minimal_setup — CLI/SSH + menu d''installation de bureau (ps5-fedora-minimal_setup)'
         type: boolean
         default: false
+      fedora-sinty_edition:
+        description: 'fedora-sinty_edition — Sinty Desktop, noyau PS5 par défaut (ps5-fedora-sinty_edition)'
+        type: boolean
+        default: false
       fedora-runtipi:
         description: 'fedora-runtipi — serveur Runtipi préinstallé, noyau custom (ps5-fedora-runtipi)'
         type: boolean
@@ -617,6 +621,7 @@ jobs:
               *minimal*)                          echo "⚫ Minimal" ;;
               *runtipi*)                          echo "🧩 Runtipi" ;;
               *cosmos*)                           echo "☁️ Cosmos Cloud" ;;
+              *sinty*)                            echo "🎨 Sinty Desktop" ;;
               *)                                  echo "🐧 Standard" ;;
             esac
           }

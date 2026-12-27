@@ -255,7 +255,7 @@ actions:
         xorg-x11-drv-libinput xorg-x11-xinit \
         xset xprop xrandr xdpyinfo \
         xorg-x11-server-Xwayland || true
-    # Agent polkit graphique : pkexec (PS5 Fedora Manager) demande le mot de
+    # Agent polkit graphique : pkexec (First Run Assistant, System Manager) demande le mot de
     # passe depuis la session Cinnamon.
     dnf install -y --skip-unavailable mate-polkit || true
     command -v cinnamon-session >/dev/null || [ -f /usr/share/xsessions/cinnamon.desktop ] \
@@ -540,13 +540,12 @@ actions:
         || { echo "ERREUR: ps5_control absent pour les services ps5fan/ps5boost"; exit 1; }
     systemctl enable ps5fan.service ps5boost.service
 
-    # --- Installation PS5 Fedora Manager ---
-    git clone https://github.com/nexgen999/ps5-fedora-manager.git /tmp/ps5-fedora-manager
-    cd /tmp/ps5-fedora-manager
-    chmod +x install.sh
-    ./install.sh
+    # --- Installation PS5 Fedora - First Run Assistant ---
+    git clone https://github.com/nexgen999/PS5-Fedora_First-Run-Assistant.git /tmp/ps5-first-run
+    cd /tmp/ps5-first-run
+    bash install.sh
     cd /
-    rm -rf /tmp/ps5-fedora-manager
+    rm -rf /tmp/ps5-first-run
     update-desktop-database /usr/share/applications/ || true
 
     # --- Installation PS5 Fedora Gaming Center ---
@@ -556,6 +555,15 @@ actions:
     ./app/install.sh
     cd /
     rm -rf /tmp/gaming-center
+    update-desktop-database /usr/share/applications/ || true
+
+    # --- Installation PS5 Fedora - System Manager ---
+    git clone https://github.com/nexgen999/PS5-Fedora_System-Manager.git /tmp/ps5-system-manager
+    cd /tmp/ps5-system-manager
+    chmod +x app/install.sh
+    ./app/install.sh
+    cd /
+    rm -rf /tmp/ps5-system-manager
     update-desktop-database /usr/share/applications/ || true
 
     # --- Install custom kernel rpm ---

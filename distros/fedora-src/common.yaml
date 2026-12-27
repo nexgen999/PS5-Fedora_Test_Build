@@ -469,14 +469,13 @@ blocks:
     [ -x /usr/local/sbin/ps5_control ] \
         || { echo "ERREUR: ps5_control absent pour les services ps5fan/ps5boost"; exit 1; }
     systemctl enable ps5fan.service ps5boost.service
-  manager: |-
-    # --- Installation PS5 Fedora Manager ---
-    git clone https://github.com/nexgen999/ps5-fedora-manager.git /tmp/ps5-fedora-manager
-    cd /tmp/ps5-fedora-manager
-    chmod +x install.sh
-    ./install.sh
+  first_run_assistant: |-
+    # --- Installation PS5 Fedora - First Run Assistant ---
+    git clone https://github.com/nexgen999/PS5-Fedora_First-Run-Assistant.git /tmp/ps5-first-run
+    cd /tmp/ps5-first-run
+    bash install.sh
     cd /
-    rm -rf /tmp/ps5-fedora-manager
+    rm -rf /tmp/ps5-first-run
     update-desktop-database /usr/share/applications/ || true
   gaming_center: |-
     # --- Installation PS5 Fedora Gaming Center ---
@@ -486,6 +485,15 @@ blocks:
     ./app/install.sh
     cd /
     rm -rf /tmp/gaming-center
+    update-desktop-database /usr/share/applications/ || true
+  system_manager: |-
+    # --- Installation PS5 Fedora - System Manager ---
+    git clone https://github.com/nexgen999/PS5-Fedora_System-Manager.git /tmp/ps5-system-manager
+    cd /tmp/ps5-system-manager
+    chmod +x app/install.sh
+    ./app/install.sh
+    cd /
+    rm -rf /tmp/ps5-system-manager
     update-desktop-database /usr/share/applications/ || true
   custom_kernel_rpm: |-
     # --- Install custom kernel rpm ---
@@ -633,9 +641,11 @@ actions:
 
     {{fan_boost}}
 
-    {{manager}}
+    {{first_run_assistant}}
 
     {{gaming_center}}
+
+    {{system_manager}}
 
     {{custom_kernel_rpm}}
 

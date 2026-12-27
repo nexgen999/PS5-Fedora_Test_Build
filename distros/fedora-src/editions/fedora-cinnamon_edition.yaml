@@ -31,7 +31,7 @@ blocks:
         xorg-x11-drv-libinput xorg-x11-xinit \
         xset xprop xrandr xdpyinfo \
         xorg-x11-server-Xwayland || true
-    # Agent polkit graphique : pkexec (PS5 Fedora Manager) demande le mot de
+    # Agent polkit graphique : pkexec (First Run Assistant, System Manager) demande le mot de
     # passe depuis la session Cinnamon.
     dnf install -y --skip-unavailable mate-polkit || true
     command -v cinnamon-session >/dev/null || [ -f /usr/share/xsessions/cinnamon.desktop ] \

@@ -1,7 +1,7 @@
 # PS5 Linux Image Builder
 
 Builds bootable Linux USB images for PlayStation 5 using Docker containers: Fedora
-(10 editions), Ubuntu 26.04 (Resolute) and Proxmox VE 8, plus the multi-distro image.
+(13 editions), Ubuntu 26.04 (Resolute) and Proxmox VE 8, plus the multi-distro image.
 The standard images use the official PS5 kernel.
 
 ## Documentation
@@ -94,8 +94,9 @@ The final YAML files stay tracked in git so local builds and the CI work without
 separate assembly step. The `sync-check.yml` workflow fails if a final YAML is out of
 sync with its sources or if a generated script is invalid.
 
-All Fedora editions add the **Flatpark** Flatpak repository and install **PS5 Fedora
-Gaming Center** next to **PS5 Fedora Manager**. GNOME editions also preinstall the GNOME
+All Fedora editions add the **Flatpark** Flatpak repository and install **PS5 Fedora First
+Run Assistant**, **PS5 Fedora Gaming Center** and **PS5 Fedora System Manager**. GNOME
+editions also preinstall the GNOME
 extensions from `common_gnome_extra.yml`: ArcMenu, Bluetooth Battery Monitor (active),
 Blur my Shell, Clipboard Indicator (active), Dash to Dock (active), Dhruva, EasyEffects
 Preset Selector (skipped if no compatible release), Just Perfection (active), Tiling
@@ -110,9 +111,10 @@ editions built by one CI run are published together in the `ps5-fedora-latest` r
 | Edition | Source (`distros/fedora-src/editions/`) | Image | Content |
 |---------|-----------------------------------------|-------|---------|
 | Base | `image.yaml` | `ps5-fedora` | Full GNOME desktop build (reference edition) |
-| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` | Fedora Workstation complete: GNOME from `@workstation-product-environment`, Steam/gamescope/mangohud, RPM Fusion codecs, Flathub, Flatpark, Etcher, PS5 Fedora Manager, PS5 Fedora Gaming Center, PS5 Hardware Control, fan/boost ON |
+| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` | Fedora Workstation complete: GNOME from `@workstation-product-environment`, Steam/gamescope/mangohud, RPM Fusion codecs, Flathub, Flatpark, Etcher, PS5 Fedora First Run Assistant, PS5 Fedora Gaming Center, PS5 Fedora System Manager, PS5 Hardware Control, fan/boost ON |
 | COSMIC | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` | COSMIC desktop (greetd/cosmic-greeter) instead of GNOME |
 | KDE Plasma | `fedora-kde_edition.yaml` | `ps5-fedora-kde_edition` | Plasma 6 (Wayland) + KDE apps, SDDM with Wayland greeter |
+| Sinty | `fedora-sinty_edition.yaml` | `ps5-fedora-sinty_edition` | Sinty Desktop (Wayland, labwc) with its 52 applications, SDDM autologin, custom PS5 kernel by default, First Run Assistant, Gaming Center, System Manager |
 | Sway | `fedora-sway_edition.yaml` | `ps5-fedora-sway_edition` | Sway (tiling, wlroots) + Waybar/foot/rofi, SDDM Wayland greeter |
 | Niri | `fedora-niri_edition.yaml` | `ps5-fedora-niri_edition` | Niri (scrollable tiling) + Waybar/foot/fuzzel, SDDM Wayland greeter |
 | Miracle WM | `fedora-miraclewm_edition.yaml` | `ps5-fedora-miraclewm_edition` | Miracle WM (tiling on Mir) + Waybar, SDDM Wayland greeter |
@@ -130,6 +132,8 @@ editions built by one CI run are published together in the `ps5-fedora-latest` r
 # -> output/ps5-fedora-runtipi.img
 ./build_image.sh --distro fedora --variant fedora-cosmos
 # -> output/ps5-fedora-cosmos.img
+./build_image.sh --distro fedora --variant fedora-sinty_edition
+# -> output/ps5-fedora-sinty_edition.img
 ```
 
 ### Adding a new edition
