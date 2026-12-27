@@ -111,7 +111,7 @@ editions built by one CI run are published together in the `ps5-fedora-latest` r
 | Edition | Source (`distros/fedora-src/editions/`) | Image | Content |
 |---------|-----------------------------------------|-------|---------|
 | Base | `image.yaml` | `ps5-fedora` | Full GNOME desktop build (reference edition) |
-| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` | Fedora Workstation complete: GNOME from `@workstation-product-environment`, Steam/gamescope/mangohud, RPM Fusion codecs, Flathub, Flatpark, Etcher, PS5 Fedora First Run Assistant, PS5 Fedora Gaming Center, PS5 Fedora System Manager, PS5 Hardware Control, fan/boost ON |
+| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` | Fedora Workstation complete: GNOME from `@workstation-product-environment`, Steam/gamescope/mangohud, RPM Fusion codecs, Flathub, Flatpark, Etcher, PS5 Fedora First Run Assistant, PS5 Fedora Gaming Center, PS5 Fedora System Manager (First Run Assistant installs fan/boost and PS5 Hardware Control on first run) |
 | COSMIC | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` | COSMIC desktop (greetd/cosmic-greeter) instead of GNOME |
 | KDE Plasma | `fedora-kde_edition.yaml` | `ps5-fedora-kde_edition` | Plasma 6 (Wayland) + KDE apps, SDDM with Wayland greeter |
 | Sinty | `fedora-sinty_edition.yaml` | `ps5-fedora-sinty_edition` | Sinty Desktop (Wayland, labwc) with its 52 applications, Sinty login screen (greetd) with autologin, custom PS5 kernel by default, First Run Assistant, Gaming Center, System Manager |

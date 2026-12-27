@@ -59,13 +59,11 @@ EOF
 
 ## Caractères manquants (carrés noirs avec « ? »)
 
-L'image n'installe qu'une petite partie des polices Fedora : DejaVu Sans,
-Liberation, Inter, Noto Color Emoji et Noto Sans Symbols. Il manque le jeu de
-polices par défaut de Fedora (Noto Sans, Noto Serif, Noto Sans Mono, Noto Sans
-Math, Noto Sans Symbols 2, Cantarell, STIX) et Symbola. Un caractère absent de
-toutes les polices installées s'affiche alors en carré noir avec « ? ».
-
-Installer les polices manquantes sur la PS5 :
+**Les nouvelles images contiennent désormais le pack complet de polices** (Noto
+pour toutes les écritures, CJK, emoji, maths, Symbola, Unifont, DejaVu,
+Liberation, STIX, Cantarell, Inter, Source Code Pro). Sur une image à jour, les
+carrés noirs ne doivent plus apparaître. Sur une ancienne image, ou si des
+carrés restent, installer les polices manquantes sur la PS5 :
 
 ```bash
 sudo dnf install -y --skip-unavailable \

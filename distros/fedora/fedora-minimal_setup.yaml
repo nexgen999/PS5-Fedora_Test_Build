@@ -59,8 +59,26 @@ packages:
     - cloud-utils-growpart
     - kexec-tools
     - zram-generator-defaults
-    - dejavu-sans-fonts
     - fontconfig
+    - default-fonts
+    - google-noto-color-emoji-fonts
+    - google-noto-emoji-fonts
+    - google-noto-sans-symbols-fonts
+    - google-noto-sans-symbols-2-fonts
+    - google-noto-sans-symbols-vf-fonts
+    - google-noto-sans-math-fonts
+    - gdouros-symbola-fonts
+    - unifont-fonts
+    - dejavu-sans-fonts
+    - dejavu-serif-fonts
+    - dejavu-sans-mono-fonts
+    - liberation-fonts-all
+    - adobe-source-code-pro-fonts
+    - rsms-inter-fonts
+    - abattis-cantarell-vf-fonts
+    - stix-fonts
+    - urw-base35-fonts
+    - xorg-x11-fonts-misc
     - NetworkManager-tui
     - dhcp-client
     - iproute

@@ -72,9 +72,9 @@ are never split: all of their content is kept.
 Blocks flagged as **common** stay in every build; their checkbox is ticked and greyed
 out. The list lives in `REQUIRED_HINTS` in the script:
 
-> RPM Fusion, Flathub, ps5-linux-tools, SSH & Services, Firmware AMD PS5,
+> RPM Fusion, Flathub, SSH & Services, Firmware AMD PS5,
 > grow-rootfs, SELinux, Utilisateur par défaut, zram, kernel rpm, WiFi,
-> Fan ON et Boost ON, First Run Assistant
+> First Run Assistant
 
 Practical consequence: to make a new script selectable, add a `# --- Title ---`
 comment right above it in `common.yaml` or in the edition block.

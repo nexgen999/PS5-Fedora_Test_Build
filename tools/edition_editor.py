@@ -65,7 +65,6 @@ IMAGE_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 REQUIRED_HINTS = (
     "RPM Fusion",
     "Flathub",
-    "ps5-linux-tools",
     "SSH & Services",
     "Firmware AMD PS5",
     "grow-rootfs",
@@ -74,7 +73,6 @@ REQUIRED_HINTS = (
     "zram",
     "kernel rpm",
     "WiFi",
-    "Fan ON et Boost ON",
     "First Run Assistant",
 )
 # Triggers purement système : tout y est toujours conservé.
@@ -1182,7 +1180,7 @@ if TK_AVAILABLE:
             ttk.Label(
                 right,
                 text="Les blocs marqués [commun] sont toujours inclus (kernel, WiFi, "
-                "fan/boost, ps5_control, manager…). Les blocs communs viennent de "
+                "First Run Assistant, Gaming Center…). Les blocs communs viennent de "
                 "distros/fedora-src/common.yaml ; le fichier enregistré est "
                 "distros/fedora-src/editions/<édition>.yaml.",
                 foreground="#555",

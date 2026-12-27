@@ -61,10 +61,37 @@ packages:
     - usbutils
     - rfkill
     - ethtool
-    - fonts-ubuntu
-    - fonts-liberation
-    - fonts-dejavu
+    # --- Pack complet de polices (mêmes polices que les autres distributions) ---
     - fontconfig
+    - fonts-ubuntu
+    - fonts-noto
+    - fonts-noto-core
+    - fonts-noto-extra
+    - fonts-noto-cjk
+    - fonts-noto-cjk-extra
+    - fonts-noto-mono
+    - fonts-noto-ui-core
+    - fonts-noto-ui-extra
+    - fonts-noto-color-emoji
+    - fonts-dejavu
+    - fonts-dejavu-core
+    - fonts-dejavu-extra
+    - fonts-liberation
+    - fonts-liberation2
+    - fonts-stix
+    - fonts-cantarell
+    - fonts-inter
+    - fonts-symbola
+    - fonts-unifont
+    - fonts-freefont-ttf
+    - fonts-junicode
+    - fonts-sil-gentium
+    - fonts-sil-charis
+    - fonts-sil-andika
+    - fonts-ancient-scripts
+    - fonts-firacode
+    - fonts-urw-base35
+    - fonts-open-sans
     - systemd-zram-generator
 
     # Langues : français prêt, autres langues installables ensuite

@@ -76,8 +76,30 @@ package_groups:
   - cloud-utils-growpart
   - kexec-tools
   - zram-generator-defaults
-  - dejavu-sans-fonts
+  # --- Pack complet de polices (présent dans toutes les images Fedora) ---
+  # default-fonts tire les métapaquets Noto : sans/serif/mono pour toutes les
+  # écritures (core + other), CJK, emoji et maths. Les paquets ci-dessous
+  # ajoutent les polices à symboles et les polices classiques.
   - fontconfig
+  - default-fonts
+  - google-noto-color-emoji-fonts
+  - google-noto-emoji-fonts
+  - google-noto-sans-symbols-fonts
+  - google-noto-sans-symbols-2-fonts
+  - google-noto-sans-symbols-vf-fonts
+  - google-noto-sans-math-fonts
+  - gdouros-symbola-fonts
+  - unifont-fonts
+  - dejavu-sans-fonts
+  - dejavu-serif-fonts
+  - dejavu-sans-mono-fonts
+  - liberation-fonts-all
+  - adobe-source-code-pro-fonts
+  - rsms-inter-fonts
+  - abattis-cantarell-vf-fonts
+  - stix-fonts
+  - urw-base35-fonts
+  - xorg-x11-fonts-misc
   desktop:
   - pinentry-gnome3
   - xdg-utils
@@ -165,10 +187,6 @@ package_groups:
   - flatpak
   - fuse
   - fuse-libs
-  - liberation-fonts
-  - adobe-source-code-pro-fonts
-  - google-noto-color-emoji-fonts
-  - google-noto-sans-symbols-fonts
 files:
 - path: /etc/hostname
   generator: hostname
@@ -554,7 +572,6 @@ blocks:
   steam_extra: ''
   gnome_extra: ''
   nautilus_scripts: ''
-  ps5_hwcon: ''
   keyring_unlock: ''
   decky: ''
   post_files_extra: ''
@@ -599,8 +616,6 @@ actions:
 
     {{desktop_install}}
 
-    {{ps5_linux_tools}}
-
     {{ssh_services_desktop}}
 
     {{session_graphics}}
@@ -621,8 +636,6 @@ actions:
 
     {{nautilus_scripts}}
 
-    {{ps5_hwcon}}
-
     {{keyring_unlock}}
 
     {{zram}}
@@ -638,8 +651,6 @@ actions:
     {{no_sleep_end}}
 
     {{decky}}
-
-    {{fan_boost}}
 
     {{first_run_assistant}}
 

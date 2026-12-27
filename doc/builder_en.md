@@ -207,10 +207,12 @@ Key points:
 - `steam`, `gamescope`, `mangohud`, `gamemode` must be installed **after** RPM Fusion
   (inside `post-packages`), otherwise `dnf` fails: those packages are not in the base
   Fedora repositories.
-- `ps5-linux-tools` is compiled during the build: the `git`, `make`, `gcc` toolchain
-  (plus `binutils`, `pkgconf`) must stay in the editions that use it.
-- Blocks present in every build: kernel, internal WiFi, fan ON/boost ON, PS5 Fedora
-  First Run Assistant, Gaming Center and System Manager, RPM Fusion, Flathub,
+- `ps5-linux-tools` (fan/boost) is compiled during the build for editions without First
+  Run Assistant (`minimal_setup`, `runtipi`, `cosmos`): the `git`, `make`, `gcc` toolchain
+  (plus `binutils`, `pkgconf`) must stay in those editions. Desktop editions let First
+  Run Assistant install fan/boost and PS5 Hardware Control on first boot.
+- Blocks present in every desktop build: RPM Fusion, Flathub, PS5 Fedora First Run
+  Assistant, Gaming Center and System Manager; in every build: kernel, internal WiFi,
   grow-rootfs, SELinux, default user, zram, and sleep fully
   disabled (`sudo ps5-no-sleep`: `sleep`/`suspend`/`hibernate` targets masked, `logind`
   idle ignored, XDG autostart for the screen).

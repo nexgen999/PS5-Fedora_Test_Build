@@ -3,7 +3,7 @@ includes:
 - common_gnome_extra.yml
 image:
   name: ps5-fedora-workstation_gnome_edition
-  description: Fedora Workstation complete (GNOME via workstation-product-environment) for PS5 - Steam, RPM Fusion codecs, Flathub, Etcher, PS5 Fedora First Run Assistant, Gaming Center, System Manager, PS5 Hardware Control, fan/boost ON
+  description: Fedora Workstation complete (GNOME via workstation-product-environment) for PS5 - Steam, RPM Fusion codecs, Flathub, Etcher, PS5 Fedora First Run Assistant (installs fan/boost and PS5 Hardware Control on first run), Gaming Center, System Manager
 packages_extra:
 - gnome-shell
 - gnome-session
@@ -100,13 +100,3 @@ blocks:
     dnf install -y --allowerasing --skip-unavailable \
         steam gamescope mangohud gamemode || true
     dnf install -y --skip-unavailable gamemode.i686 mangohud.i686 || true
-  ps5_hwcon: |-
-    # --- PS5 Hardware Control (interface GUI) ---
-    # L'installateur amont refuse de tourner en root et vérifie les
-    # interfaces PS5 du noyau, absentes pendant la construction : il est donc
-    # lancé en tant que ps5 (utilisateur créé juste avant) avec --force.
-    # PyQt6 est déjà dans packages, l'application utilise son propre venv.
-    if ! su - ps5 -c 'curl -fsSL https://raw.githubusercontent.com/NotHavocc/ps5-hwcon-gui/main/install.sh | bash -s -- --force';
-    then
-        echo "AVERTISSEMENT: PS5 Hardware Control non installé (réseau ou dépendance Qt indisponible)"
-    fi

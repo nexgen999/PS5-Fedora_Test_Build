@@ -6,19 +6,19 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 
 | Build | Image | Paquets | Blocs | Dépôts | Paquets ajoutés | Flatpaks | Scripts |
 |---|---|--:|--:|--:|--:|--:|--:|
-| `base` | `ps5-fedora` | 199 | 28 | 0 | 0 | 0 | 0 |
-| `budgie_edition` | `ps5-fedora-budgie_edition` | 148 | 25 | 0 | 0 | 0 | 0 |
-| `cinnamon_edition` | `ps5-fedora-cinnamon_edition` | 148 | 25 | 0 | 0 | 0 | 0 |
-| `cosmic_edition` | `ps5-fedora-cosmic_edition` | 137 | 25 | 0 | 0 | 0 | 0 |
-| `cosmos` | `ps5-fedora-cosmos` | 75 | 20 | 0 | 0 | 0 | 0 |
-| `kde_edition` | `ps5-fedora-kde_edition` | 137 | 25 | 0 | 0 | 0 | 0 |
-| `minimal_setup` | `ps5-fedora-minimal_setup` | 72 | 18 | 0 | 0 | 0 | 0 |
-| `miraclewm_edition` | `ps5-fedora-miraclewm_edition` | 137 | 25 | 0 | 0 | 0 | 0 |
-| `niri_edition` | `ps5-fedora-niri_edition` | 137 | 25 | 0 | 0 | 0 | 0 |
-| `runtipi` | `ps5-fedora-runtipi` | 71 | 19 | 0 | 0 | 0 | 0 |
-| `sinty_edition` | `ps5-fedora-sinty_edition` | 137 | 25 | 0 | 0 | 0 | 0 |
-| `sway_edition` | `ps5-fedora-sway_edition` | 137 | 25 | 0 | 0 | 0 | 0 |
-| `workstation_gnome_edition` | `ps5-fedora-workstation_gnome_edition` | 199 | 31 | 0 | 0 | 0 | 0 |
+| `base` | `ps5-fedora` | 213 | 26 | 0 | 0 | 0 | 0 |
+| `budgie_edition` | `ps5-fedora-budgie_edition` | 162 | 23 | 0 | 0 | 0 | 0 |
+| `cinnamon_edition` | `ps5-fedora-cinnamon_edition` | 162 | 23 | 0 | 0 | 0 | 0 |
+| `cosmic_edition` | `ps5-fedora-cosmic_edition` | 151 | 23 | 0 | 0 | 0 | 0 |
+| `cosmos` | `ps5-fedora-cosmos` | 93 | 20 | 0 | 0 | 0 | 0 |
+| `kde_edition` | `ps5-fedora-kde_edition` | 151 | 23 | 0 | 0 | 0 | 0 |
+| `minimal_setup` | `ps5-fedora-minimal_setup` | 90 | 18 | 0 | 0 | 0 | 0 |
+| `miraclewm_edition` | `ps5-fedora-miraclewm_edition` | 151 | 23 | 0 | 0 | 0 | 0 |
+| `niri_edition` | `ps5-fedora-niri_edition` | 151 | 23 | 0 | 0 | 0 | 0 |
+| `runtipi` | `ps5-fedora-runtipi` | 89 | 19 | 0 | 0 | 0 | 0 |
+| `sinty_edition` | `ps5-fedora-sinty_edition` | 151 | 23 | 0 | 0 | 0 | 0 |
+| `sway_edition` | `ps5-fedora-sway_edition` | 151 | 23 | 0 | 0 | 0 | 0 |
+| `workstation_gnome_edition` | `ps5-fedora-workstation_gnome_edition` | 213 | 28 | 0 | 0 | 0 | 0 |
 
 ## Paquets
 
@@ -69,8 +69,26 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | `cloud-utils-growpart` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `kexec-tools` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `zram-generator-defaults` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `dejavu-sans-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `fontconfig` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `default-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `google-noto-color-emoji-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `google-noto-emoji-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `google-noto-sans-symbols-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `google-noto-sans-symbols-2-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `google-noto-sans-symbols-vf-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `google-noto-sans-math-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `gdouros-symbola-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `unifont-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `dejavu-sans-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `dejavu-serif-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `dejavu-sans-mono-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `liberation-fonts-all` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `adobe-source-code-pro-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `rsms-inter-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `abattis-cantarell-vf-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `stix-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `urw-base35-fonts` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `xorg-x11-fonts-misc` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `pinentry-gnome3` | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
 | `xdg-utils` | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
 | `xdg-desktop-portal` | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
@@ -157,10 +175,6 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | `flatpak` | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
 | `fuse` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
 | `fuse-libs` | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
-| `liberation-fonts` | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
-| `adobe-source-code-pro-fonts` | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
-| `google-noto-color-emoji-fonts` | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
-| `google-noto-sans-symbols-fonts` | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
 | `dconf` | ✓ |  |  |  |  |  |  |  |  |  |  |  | ✓ |
 | `unzip` | ✓ |  |  |  | ✓ |  | ✓ |  |  | ✓ |  |  | ✓ |
 | `gnome-menus` | ✓ |  |  |  |  |  |  |  |  |  |  |  | ✓ |
@@ -273,7 +287,6 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | Flathub & FlatPark | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
 | Installation de Balena Etcher uniquement | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
 | Extensions GNOME préinstallées | ✓ |  |  |  |  |  |  |  |  |  |  |  | ✓ |
-| Compilation des outils ps5-linux-tools (fan / boost) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | SSH & Services de base | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
 | Session graphique (GDM, CUPS, Bluetooth) | ✓ |  |  |  |  |  |  |  |  |  |  |  | ✓ |
 | grow-rootfs | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -288,7 +301,6 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | GNOME, Cinnamon, Budgie, MATE : gsettings | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ |
 | KDE Plasma 6 : PowerDevil + verrouillage d'écran | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ |
 | Installation Decky Loader | ✓ |  |  |  |  |  |  |  |  |  |  |  | ✓ |
-| Service systemd automatique pour Fan ON et Boost ON | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Installation PS5 Fedora - First Run Assistant | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
 | Installation PS5 Fedora Gaming Center | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
 | Installation PS5 Fedora - System Manager | ✓ | ✓ | ✓ | ✓ |  | ✓ |  | ✓ | ✓ |  | ✓ | ✓ | ✓ |
@@ -305,11 +317,13 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | Autologin COSMIC greeter (greetd) |  |  |  | ✓ |  |  |  |  |  |  |  |  |  |
 | SSH & services de base (console / SSH) |  |  |  |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | Console directement utilisable |  |  |  |  | ✓ |  | ✓ |  |  | ✓ |  |  |  |
+| Compilation des outils ps5-linux-tools (fan / boost) |  |  |  |  | ✓ |  | ✓ |  |  | ✓ |  |  |  |
 | Docker + plugin Compose |  |  |  |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | Dependances optionnelles de Cosmos Cloud |  |  |  |  | ✓ |  |  |  |  |  |  |  |  |
 | Commandes d'entretien du serveur |  |  |  |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | Shell de la console : accueil + adresse IP |  |  |  |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | Accueil |  |  |  |  | ✓ |  |  |  |  | ✓ |  |  |  |
+| Service systemd automatique pour Fan ON et Boost ON |  |  |  |  | ✓ |  | ✓ |  |  | ✓ |  |  |  |
 | Noyau custom PS5 (options Docker / reseau) |  |  |  |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | Reseau : auto-configuration au boot (DHCP sur toutes les cartes) |  |  |  |  | ✓ |  | ✓ |  |  | ✓ |  |  |  |
 | Console : filet de securite si aucun getty n'est visible |  |  |  |  | ✓ |  | ✓ |  |  | ✓ |  |  |  |
@@ -335,7 +349,6 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | Autologin SDDM (Sway) |  |  |  |  |  |  |  |  |  |  |  | ✓ |  |
 | Fedora Workstation complet (groupe comps officiel) |  |  |  |  |  |  |  |  |  |  |  |  | ✓ |
 | Steam, Gamescope, MangoHud, GameMode (RPM Fusion nonfree) |  |  |  |  |  |  |  |  |  |  |  |  | ✓ |
-| PS5 Hardware Control (interface GUI) |  |  |  |  |  |  |  |  |  |  |  |  | ✓ |
 
 ## Ajouts propres aux éditions
 
@@ -359,8 +372,8 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 ### `cosmos` — `ps5-fedora-cosmos`
 
 - **Paquets en plus de la base** : `NetworkManager-tui`, `dhcp-client`, `iproute`, `iputils`, `hostname`, `openssh-clients`, `chrony`, `procps-ng`, `psmisc`, `less`, `findutils`, `gawk`, `sed`, `grep`, `rsync`, `bzip2`, `dnf-plugins-core`, `tar`, `xz`, `tmux`, `openssl`, `mesa-libgbm`, `mesa-libGL`, `libva`, `libva-utils`, `fuse3`, `avahi-tools`
-- **Paquets retirés de la base** : 151 (voir le tableau)
-- **Blocs propres à l'édition** : SSH & services de base (console / SSH), Console directement utilisable, Docker + plugin Compose, Dependances optionnelles de Cosmos Cloud, Commandes d'entretien du serveur, Shell de la console : accueil + adresse IP, Accueil, Noyau custom PS5 (options Docker / reseau), Reseau : auto-configuration au boot (DHCP sur toutes les cartes), Console : filet de securite si aucun getty n'est visible, Cosmos Cloud preinstalle
+- **Paquets retirés de la base** : 147 (voir le tableau)
+- **Blocs propres à l'édition** : SSH & services de base (console / SSH), Console directement utilisable, Compilation des outils ps5-linux-tools (fan / boost), Docker + plugin Compose, Dependances optionnelles de Cosmos Cloud, Commandes d'entretien du serveur, Shell de la console : accueil + adresse IP, Accueil, Service systemd automatique pour Fan ON et Boost ON, Noyau custom PS5 (options Docker / reseau), Reseau : auto-configuration au boot (DHCP sur toutes les cartes), Console : filet de securite si aucun getty n'est visible, Cosmos Cloud preinstalle
 
 ### `kde_edition` — `ps5-fedora-kde_edition`
 
@@ -370,8 +383,8 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 ### `minimal_setup` — `ps5-fedora-minimal_setup`
 
 - **Paquets en plus de la base** : `xorg-x11-server-Xorg`, `xorg-x11-drv-amdgpu`, `xorg-x11-drv-libinput`, `xorg-x11-xinit`, `NetworkManager-tui`, `dhcp-client`, `iproute`, `iputils`, `openssh-clients`, `chrony`, `procps-ng`, `psmisc`, `less`, `findutils`, `gawk`, `sed`, `grep`, `rsync`, `bzip2`, `dnf-plugins-core`, `tar`, `xz`, `mesa-libgbm`, `mesa-libGL`
-- **Paquets retirés de la base** : 151 (voir le tableau)
-- **Blocs propres à l'édition** : Console directement utilisable, Reseau : auto-configuration au boot (DHCP sur toutes les cartes), Console : filet de securite si aucun getty n'est visible, SSH & Services de base (console), Menu d'installation d'un environnement de bureau, Shell de la console : accueil + menu au premier login
+- **Paquets retirés de la base** : 147 (voir le tableau)
+- **Blocs propres à l'édition** : Console directement utilisable, Compilation des outils ps5-linux-tools (fan / boost), Service systemd automatique pour Fan ON et Boost ON, Reseau : auto-configuration au boot (DHCP sur toutes les cartes), Console : filet de securite si aucun getty n'est visible, SSH & Services de base (console), Menu d'installation d'un environnement de bureau, Shell de la console : accueil + menu au premier login
 
 ### `miraclewm_edition` — `ps5-fedora-miraclewm_edition`
 
@@ -386,8 +399,8 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 ### `runtipi` — `ps5-fedora-runtipi`
 
 - **Paquets en plus de la base** : `NetworkManager-tui`, `dhcp-client`, `iproute`, `iputils`, `hostname`, `openssh-clients`, `chrony`, `procps-ng`, `psmisc`, `less`, `findutils`, `gawk`, `sed`, `grep`, `rsync`, `bzip2`, `dnf-plugins-core`, `tar`, `xz`, `tmux`, `openssl`, `mesa-libgbm`, `mesa-libGL`, `libva`, `libva-utils`
-- **Paquets retirés de la base** : 153 (voir le tableau)
-- **Blocs propres à l'édition** : SSH & services de base (console / SSH), Console directement utilisable, Docker + plugin Compose, Commandes d'entretien du serveur, Shell de la console : accueil + adresse IP, Accueil, Noyau custom PS5 (options Docker / reseau), Reseau : auto-configuration au boot (DHCP sur toutes les cartes), Console : filet de securite si aucun getty n'est visible, Runtipi preinstalle
+- **Paquets retirés de la base** : 149 (voir le tableau)
+- **Blocs propres à l'édition** : SSH & services de base (console / SSH), Console directement utilisable, Compilation des outils ps5-linux-tools (fan / boost), Docker + plugin Compose, Commandes d'entretien du serveur, Shell de la console : accueil + adresse IP, Accueil, Service systemd automatique pour Fan ON et Boost ON, Noyau custom PS5 (options Docker / reseau), Reseau : auto-configuration au boot (DHCP sur toutes les cartes), Console : filet de securite si aucun getty n'est visible, Runtipi preinstalle
 
 ### `sinty_edition` — `ps5-fedora-sinty_edition`
 
@@ -401,6 +414,6 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 
 ### `workstation_gnome_edition` — `ps5-fedora-workstation_gnome_edition`
 
-- **Blocs propres à l'édition** : Fedora Workstation complet (groupe comps officiel), Steam, Gamescope, MangoHud, GameMode (RPM Fusion nonfree), PS5 Hardware Control (interface GUI)
+- **Blocs propres à l'édition** : Fedora Workstation complet (groupe comps officiel), Steam, Gamescope, MangoHud, GameMode (RPM Fusion nonfree)
 
 Légende : ✓ = présent dans la build.

@@ -59,8 +59,26 @@ packages:
     - cloud-utils-growpart
     - kexec-tools
     - zram-generator-defaults
-    - dejavu-sans-fonts
     - fontconfig
+    - default-fonts
+    - google-noto-color-emoji-fonts
+    - google-noto-emoji-fonts
+    - google-noto-sans-symbols-fonts
+    - google-noto-sans-symbols-2-fonts
+    - google-noto-sans-symbols-vf-fonts
+    - google-noto-sans-math-fonts
+    - gdouros-symbola-fonts
+    - unifont-fonts
+    - dejavu-sans-fonts
+    - dejavu-serif-fonts
+    - dejavu-sans-mono-fonts
+    - liberation-fonts-all
+    - adobe-source-code-pro-fonts
+    - rsms-inter-fonts
+    - abattis-cantarell-vf-fonts
+    - stix-fonts
+    - urw-base35-fonts
+    - xorg-x11-fonts-misc
     - pinentry-gnome3
     - xdg-utils
     - xdg-desktop-portal
@@ -147,10 +165,6 @@ packages:
     - flatpak
     - fuse
     - fuse-libs
-    - liberation-fonts
-    - adobe-source-code-pro-fonts
-    - google-noto-color-emoji-fonts
-    - google-noto-sans-symbols-fonts
     action: install
 files:
 - path: /etc/hostname
@@ -239,22 +253,6 @@ actions:
     dnf install -y --skip-unavailable sddm-wayland-plasma plasma-workspace-wayland kde-connect || true
     command -v startplasma-wayland >/dev/null || { echo "ERREUR: Plasma Wayland absent, environnement KDE non installé"; exit 1; }
 
-    # --- Compilation des outils ps5-linux-tools (fan / boost) ---
-    # Dépendances : git make gcc zlib-devel (déjà dans packages).
-    git clone https://github.com/ps5-linux/ps5-linux-tools /tmp/ps5-linux-tools
-    cd /tmp/ps5-linux-tools
-    make
-    # Le binaire est copié directement, comme dans les autres éditions :
-    # install.sh du dépôt lance « systemctl daemon-reload » puis
-    # « systemctl enable --now ps5fan/ps5boost », qui échouent dans le chroot
-    # de construction (aucun bus système) ; son unité n'est de toute façon pas
-    # utilisée, le fan/boost passant par ps5fan.service et ps5boost.service.
-    install -m 0755 ps5_control /usr/local/sbin/ps5_control
-    cd /
-    rm -rf /tmp/ps5-linux-tools
-    [ -x /usr/local/sbin/ps5_control ] \
-        || { echo "ERREUR: ps5_control absent, service fan/boost impossible"; exit 1; }
-
     # --- SSH & Services de base ---
     sed -i 's/^#*PermitRootLogin.*/PermitRootLogin no/'                /etc/ssh/sshd_config
     sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config
@@ -324,7 +322,6 @@ actions:
 
     mkdir -p /home/ps5/.config
     chown -R ps5:ps5 /home/ps5
-
 
 
 
@@ -466,43 +463,6 @@ actions:
     X-GNOME-Autostart-enabled=true
     EOF
 
-
-    # --- Service systemd automatique pour Fan ON et Boost ON ---
-    cat > /etc/systemd/system/ps5fan.service <<'EOF'
-    [Unit]
-    Description=Enable PS5 fan control
-    After=dev-icc.device
-    ConditionPathExists=/dev/icc
-
-    [Service]
-    Type=oneshot
-    ExecStart=/usr/local/sbin/ps5_control --fan on
-    ExecStop=/usr/local/sbin/ps5_control --fan off
-    RemainAfterExit=yes
-
-    [Install]
-    WantedBy=multi-user.target
-    EOF
-    cat > /etc/systemd/system/ps5boost.service <<'EOF'
-    [Unit]
-    Description=Enable PS5 boost mode
-    After=dev-mp1.device
-    ConditionPathExists=/dev/mp1
-
-    [Service]
-    Type=oneshot
-    ExecStart=/usr/local/sbin/ps5_control --boost on
-    ExecStop=/usr/local/sbin/ps5_control --boost off
-    RemainAfterExit=yes
-
-    [Install]
-    WantedBy=multi-user.target
-    EOF
-    # ps5_control a été compilé en post-packages, avant ces fichiers : les
-    # services fan/boost ne peuvent pas pointer vers un binaire absent.
-    [ -x /usr/local/sbin/ps5_control ] \
-        || { echo "ERREUR: ps5_control absent pour les services ps5fan/ps5boost"; exit 1; }
-    systemctl enable ps5fan.service ps5boost.service
 
     # --- Installation PS5 Fedora - First Run Assistant ---
     git clone https://github.com/nexgen999/PS5-Fedora_First-Run-Assistant.git /tmp/ps5-first-run

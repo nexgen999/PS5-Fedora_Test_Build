@@ -17,26 +17,26 @@ l'image et des archives vient de `image.name`.
 
 | Édition | YAML (`distros/fedora/`) | `image.name` | Paquets | Bureau / session | Connexion |
 |---|---|---|--:|---|---|
-| Base | `image.yaml` | `ps5-fedora` | 199 | GNOME (Wayland) | GDM + autologin |
-| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` | 199 | GNOME complet Workstation (Wayland) | GDM + autologin |
-| COSMIC | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` | 137 | COSMIC (Wayland) | cosmic-greeter (greetd) |
-| KDE | `fedora-kde_edition.yaml` | `ps5-fedora-kde_edition` | 137 | Plasma 6 (Wayland) | SDDM |
-| Sway | `fedora-sway_edition.yaml` | `ps5-fedora-sway_edition` | 137 | Sway (Wayland) | SDDM |
-| Niri | `fedora-niri_edition.yaml` | `ps5-fedora-niri_edition` | 137 | Niri (Wayland) | SDDM |
-| Miracle WM | `fedora-miraclewm_edition.yaml` | `ps5-fedora-miraclewm_edition` | 137 | Miracle WM (Wayland) | SDDM |
-| Sinty | `fedora-sinty_edition.yaml` | `ps5-fedora-sinty_edition` | 137 | Sinty Desktop (Wayland, labwc) + 52 apps | Écran de connexion Sinty (greetd) + autologin |
-| Cinnamon | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` | 148 | Cinnamon (X11) | LightDM + autologin |
-| Budgie | `fedora-budgie_edition.yaml` | `ps5-fedora-budgie_edition` | 148 | Budgie (Wayland labwc, Xorg dispo) | SDDM + autologin |
-| Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 72 | aucune au départ (CLI + menu d'installation) | console (autologin) / SSH |
-| Runtipi | `fedora-runtipi.yaml` | `ps5-fedora-runtipi` | 71 | aucune (serveur console + SSH) | console (autologin) / SSH |
-| Cosmos Cloud | `fedora-cosmos.yaml` | `ps5-fedora-cosmos` | 75 | aucune (serveur console + SSH) | console (autologin) / SSH |
+| Base | `image.yaml` | `ps5-fedora` | 213 | GNOME (Wayland) | GDM + autologin |
+| Workstation | `fedora-workstation_gnome_edition.yaml` | `ps5-fedora-workstation_gnome_edition` | 213 | GNOME complet Workstation (Wayland) | GDM + autologin |
+| COSMIC | `fedora-cosmic_edition.yaml` | `ps5-fedora-cosmic_edition` | 151 | COSMIC (Wayland) | cosmic-greeter (greetd) |
+| KDE | `fedora-kde_edition.yaml` | `ps5-fedora-kde_edition` | 151 | Plasma 6 (Wayland) | SDDM |
+| Sway | `fedora-sway_edition.yaml` | `ps5-fedora-sway_edition` | 151 | Sway (Wayland) | SDDM |
+| Niri | `fedora-niri_edition.yaml` | `ps5-fedora-niri_edition` | 151 | Niri (Wayland) | SDDM |
+| Miracle WM | `fedora-miraclewm_edition.yaml` | `ps5-fedora-miraclewm_edition` | 151 | Miracle WM (Wayland) | SDDM |
+| Sinty | `fedora-sinty_edition.yaml` | `ps5-fedora-sinty_edition` | 151 | Sinty Desktop (Wayland, labwc) + 52 apps | Écran de connexion Sinty (greetd) + autologin |
+| Cinnamon | `fedora-cinnamon_edition.yaml` | `ps5-fedora-cinnamon_edition` | 162 | Cinnamon (X11) | LightDM + autologin |
+| Budgie | `fedora-budgie_edition.yaml` | `ps5-fedora-budgie_edition` | 162 | Budgie (Wayland labwc, Xorg dispo) | SDDM + autologin |
+| Minimal | `fedora-minimal_setup.yaml` | `ps5-fedora-minimal_setup` | 90 | aucune au départ (CLI + menu d'installation) | console (autologin) / SSH |
+| Runtipi | `fedora-runtipi.yaml` | `ps5-fedora-runtipi` | 89 | aucune (serveur console + SSH) | console (autologin) / SSH |
+| Cosmos Cloud | `fedora-cosmos.yaml` | `ps5-fedora-cosmos` | 93 | aucune (serveur console + SSH) | console (autologin) / SSH |
 
 Le nombre de paquets est celui **listé dans le YAML final** (ce que voit
 [`build.difference.md`](../build.difference.md)) ; il inclut les paquets du socle commun
 `common.yaml` et les extras de `common_gnome_extra.yml` pour Base et Workstation. Les
 environnements de bureau alternatifs (COSMIC, Plasma, Sway, Niri, Miracle WM, Sinty) sont
 installés par leur groupe comps ou leur dépôt dans `post-packages`, donc l'image finale
-contient bien plus que ces 137 paquets.
+contient bien plus que ces 151 paquets.
 
 
 ## Socle commun à toutes les builds Fedora
@@ -45,10 +45,10 @@ Tout ce qui suit est présent dans **chaque** image Fedora, quelle que soit l'é
 
 - Fedora 45 x86_64 (`image.release: "45"`, source `kojipkgs.fedoraproject.org`), rootfs
   construit par distrobuilder.
-- **Noyau PS5** compilé depuis `ps5-linux-patches` (tag `kernel-7.3.3-faffc7a`, voir
+- **Noyau PS5** compilé depuis `ps5-linux-patches` (tag `kernel-7.3.8-309a293`, voir
   `PATCHES_REF` dans `build_image.sh`), empaqueté en `.rpm` et installé dans l'image
   depuis `/opt/rpms` par `post-files`.
-- **Socle commun** : paquets des groupes `base` (47) et `desktop` (90) dans
+- **Socle commun** : paquets des groupes `base` (65) et `desktop` (86) dans
   `distros/fedora-src/common.yaml`, blocs `{{nom}}` réutilisables.
 - Utilisateur `ps5` / mot de passe `ps5`, groupe `wheel` avec `sudo` sans mot de passe,
   compte `root` verrouillé (`passwd -l root`), SSH activé (`PermitRootLogin no`,
@@ -57,9 +57,9 @@ Tout ce qui suit est présent dans **chaque** image Fedora, quelle que soit l'é
   `linux-firmware`, SSH.
 - **WiFi interne IW620** : service `ps5-iw620.service` qui récupère le firmware depuis
   l'ESP, décharge `moal` si nécessaire et réactive le radio.
-- **Fan ON + Boost ON** : `ps5fan.service` (`ps5_control --fan on`) et `ps5boost.service`
-  (`ps5_control --boost on`), unités oneshot identiques à `ps5-linux-tools` (noms reconnus par
-  les applications PS5 Fedora), binaire compilé depuis `ps5-linux-tools`.
+- **Pack complet de polices** : `default-fonts` (Noto sans/serif/mono pour toutes les
+  écritures, CJK, emoji, maths), Symbola, Unifont, DejaVu, Liberation, STIX, Cantarell,
+  Inter, Source Code Pro, URW Base35 et les polices à symboles Noto.
 - Rootfs extensible (`grow-rootfs.service`), zram = moitié de la RAM en zstd, SELinux
   désactivé.
 - XWayland (`xorg-x11-server-Xwayland`) pour les applications X11, polkit, portals,
@@ -79,6 +79,9 @@ Commun à toutes **sauf `minimal_setup`, `runtipi` et `cosmos`** :
 - **PS5 Fedora First Run Assistant**, **PS5 Fedora Gaming Center** et **PS5 Fedora System
   Manager** (applications GTK4), installées dans `/usr/share/applications` ; l'assistant
   s'ouvre au premier démarrage pour guider la suite de l'installation.
+- **Ventilateur/boost et PS5 Hardware Control** ne sont pas gravés dans l'image : le
+  **First Run Assistant** les installe au premier démarrage (page « PS5 Essentiel » :
+  `ps5-linux-tools` avec `ps5fan.service`/`ps5boost.service`, puis PS5 Hardware Control).
 
 Sur les éditions GNOME (`image` et `fedora-workstation_gnome_edition`), le fichier
 `common_gnome_extra.yml` ajoute 5 paquets (`dconf`, `unzip`, `gnome-menus`,
@@ -95,43 +98,38 @@ Ces deux builds partagent le même bloc de bureau (GNOME Shell + GDM), les extra
 `AutomaticLogin=ps5` et le marqueur `gnome-initial-setup-done` pour ne pas afficher
 l'assistant au premier boot.
 
-### Base — `editions/image.yaml` → `ps5-fedora` (199 paquets)
+### Base — `editions/image.yaml` → `ps5-fedora` (213 paquets)
 
 La référence : GNOME complet, applications GNOME, connectivité mobile (GSConnect, MTP,
 SSHFS, ADB/Fastboot), impression/scan, codecs, outils de développement complets, pile
 gaming (Steam, Decky Loader), extensions GNOME, **PS5 Fedora First Run Assistant**,
 **PS5 Fedora Gaming Center** et **PS5 Fedora System Manager**. Elle publie dans la release `ps5-fedora-latest`.
 
-### Workstation — `editions/fedora-workstation_gnome_edition.yaml` → `ps5-fedora-workstation_gnome_edition` (199 paquets)
+### Workstation — `editions/fedora-workstation_gnome_edition.yaml` → `ps5-fedora-workstation_gnome_edition` (213 paquets)
 
 La Fedora Workstation de référence sur PS5 : GNOME est installé par son groupe comps
 officiel `@workstation-product-environment` (comme KDE, Cinnamon ou Budgie utilisent le
 leur), avec un contrôle explicite que `gnome-shell` est bien présent. Par-dessus : Steam,
 Gamescope, MangoHud, GameMode, Mesa 32 bits, codecs RPM Fusion, Flathub, Flatpark,
 Balena Etcher, extensions GNOME, **PS5 Fedora First Run Assistant**, **PS5 Fedora Gaming
-Center**, **PS5 Fedora System Manager**, **PS5 Hardware Control** (interface PyQt6) et
-fan/boost activés au boot. C'est l'édition
-à choisir pour « la Workstation complète ».
+Center**, **PS5 Fedora System Manager**. C'est l'édition à choisir pour « la Workstation
+complète ».
 
-Ordre garanti pour le fan : `ps5-linux-tools` est compilé (`make`) puis son binaire est
-copié dans `/usr/local/sbin/ps5_control` en `post-packages` (son `install.sh` n'est pas
-utilisé : il lance `systemctl daemon-reload`/`enable --now`, impossible dans le chroot de
-construction). Le binaire existe donc avant que `post-files` n'active
-`ps5fan.service` et `ps5boost.service` (`--fan on` et `--boost on`) ; les deux étapes échouent
-explicitement s'il manque. PS5 Hardware Control, dont l'installateur refuse de tourner en
-root, est installé en `post-files` en tant que `ps5` avec `--force`.
+Le ventilateur/boost (`ps5-linux-tools`) et **PS5 Hardware Control** ne sont plus
+préinstallés : le **First Run Assistant** les installe au premier démarrage, sur sa page
+« PS5 Essentiel ».
 
 Elle demande une image de **16 Go** (au lieu des 12 Go par défaut) : l'environnement
 Workstation complet ne tient pas dans la partition racine d'une image de 12 Go
 (`No space left on device` pendant la copie du rootfs). `build_image.sh` applique cette
 taille tout seul ; un `--img-size` explicite reste prioritaire.
 
-## Famille Wayland alternative (137 paquets listés)
+## Famille Wayland alternative (151 paquets listés)
 
 Ces cinq builds partagent un socle identique : infrastructure de bureau (portals, GVfs,
 polkit, PipeWire/WirePlumber, Mesa, NetworkManager et plugins), impression/scan,
-connectivité mobile, toolchain de dev, localisation FR/EN + ibus, polices, Firefox,
-Flatpak, et tout le post-files PS5 (fan/boost, applications PS5 Fedora, rpm noyau, WiFi
+connectivité mobile, toolchain de dev, localisation FR/EN + ibus, pack complet de polices,
+Firefox, Flatpak, et tout le post-files PS5 (applications PS5 Fedora, rpm noyau, WiFi
 interne, zram).
 **GNOME est totalement absent** (pas de `gnome-shell`, `gdm`, `nautilus`,
 `gnome-keyring`, ni applications GNOME).
@@ -164,7 +162,7 @@ Détails utiles :
 **COSMIC** pour un bureau moderne proche de GNOME, **Sway/Miracle WM** pour du pavage
 i3-like, **Niri** pour du pavage défilant.
 
-## Sinty Desktop — `fedora-sinty_edition.yaml` → 137 paquets listés
+## Sinty Desktop — `fedora-sinty_edition.yaml` → 151 paquets listés
 
 L'édition **Sinty Desktop** remplace GNOME par le bureau [Sinty](https://sinty.dev/)
 (Wayland, basé sur labwc) livré avec ses **52 applications** (Fichiers, Write,
@@ -190,14 +188,14 @@ fait exactement ce que fait le script `install.sh`, sans son invite interactive
 - **Noyau custom PS5 par défaut** : c'est le noyau PS5 de la build (compilé depuis
   `ps5-linux-patches`, installé depuis `/opt/rpms` par `custom_kernel_rpm`), comme dans
   toutes les éditions Fedora — aucun noyau Fedora standard n'est utilisé.
-- Le reste du post-files PS5 s'applique : fan/boost ON, WiFi interne, zram, SELinux
-  désactivé, mise en veille désactivée, PS5 tools, **First Run Assistant**, **Gaming
-  Center** et **System Manager**.
+- Le reste du post-files PS5 s'applique : WiFi interne, zram, SELinux désactivé, mise en
+  veille désactivée, **First Run Assistant**, **Gaming Center** et **System Manager**
+  (l'assistant installe le ventilateur/boost et PS5 Hardware Control au premier démarrage).
 - Vérifications : la build échoue si `singularity-labwc-session`, `singularity.desktop`,
   `singularity-greeter` ou `/usr/share/singularity/greetd.toml` manque (pas d'image sans
   bureau ni sans écran de connexion).
 
-## Famille X11 / Budgie (148 paquets listés)
+## Famille X11 / Budgie (162 paquets listés)
 
 Deux builds qui reprennent le socle de la famille Wayland (portals, GVfs,
 PipeWire/WirePlumber, Mesa, impression, toolchain, `gtk4`/`libadwaita`) en y ajoutant le
@@ -218,7 +216,7 @@ socle X11 complet et l'agent polkit graphique nécessaire à `pkexec` :
 - Chaque édition **échoue explicitement** si le bureau n'est pas installé : pas d'image
   sans session graphique.
 
-## Minimal — `fedora-minimal_setup.yaml` → 72 paquets
+## Minimal — `fedora-minimal_setup.yaml` → 90 paquets
 
 Aucune session graphique de départ : SSH, NetworkManager (+ WiFi et `nmtui`), noyau PS5,
 fan/boost, WiFi interne, zram, grow-rootfs, `git`/`make`/`gcc` (nécessaires pour compiler
@@ -261,7 +259,7 @@ sudo ps5-desktop-setup --install workstation-product-environment
 sudo reboot
 ```
 
-## Serveurs applicatifs — `fedora-runtipi.yaml` (71 paquets) et `fedora-cosmos.yaml` (75 paquets)
+## Serveurs applicatifs — `fedora-runtipi.yaml` (89 paquets) et `fedora-cosmos.yaml` (93 paquets)
 
 Deux images serveur prêtes à l'emploi, sans bureau (console `ps5` + SSH), à flasher
 puis utiliser directement. Elles partagent le socle commun `distros/fedora-src/apps_common.yml` :

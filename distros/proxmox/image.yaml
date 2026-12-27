@@ -47,6 +47,37 @@ packages:
     # zlib est requis par ps5_control (outils ps5-linux-tools)
     - zlib1g-dev
 
+    # --- Pack complet de polices (mêmes polices que les autres distributions) ---
+    - fontconfig
+    - fonts-noto
+    - fonts-noto-core
+    - fonts-noto-extra
+    - fonts-noto-cjk
+    - fonts-noto-cjk-extra
+    - fonts-noto-mono
+    - fonts-noto-ui-core
+    - fonts-noto-ui-extra
+    - fonts-noto-color-emoji
+    - fonts-dejavu
+    - fonts-dejavu-core
+    - fonts-dejavu-extra
+    - fonts-liberation
+    - fonts-liberation2
+    - fonts-stix
+    - fonts-cantarell
+    - fonts-inter
+    - fonts-symbola
+    - fonts-unifont
+    - fonts-freefont-ttf
+    - fonts-junicode
+    - fonts-sil-gentium
+    - fonts-sil-charis
+    - fonts-sil-andika
+    - fonts-ancient-scripts
+    - fonts-firacode
+    - fonts-urw-base35
+    - fonts-open-sans
+
     # Bluetooth
     - bluetooth
     - bluez
@@ -181,6 +212,9 @@ actions:
     #!/bin/bash
     set -eux
     export DEBIAN_FRONTEND=noninteractive
+
+    # --- Rafraîchissement des fontes ---
+    fc-cache -f 2>/dev/null || true
 
     # Proxmox requires the hostname to resolve to a non-loopback-style address.
     # The image is assembled inside Docker (hostname = container id), so pin a

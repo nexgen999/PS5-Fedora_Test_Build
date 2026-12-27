@@ -33,14 +33,15 @@ jobs:
               return;
             }
 
-            // Releases API returns by published_at (most recent first).
-            // Tags API order is not chronological — hex SHA suffixes sort
-            // alphabetically.
+            // Releases API order is not chronological (it follows tag creation,
+            // and hex SHA suffixes do not sort by date): sort by published_at
+            // so the newest release really wins.
             const releases = await github.paginate(github.rest.repos.listReleases, {
               owner: 'ps5-linux', repo: 'ps5-linux-patches', per_page: 100,
             });
+            releases.sort((a, b) => new Date(b.published_at || 0) - new Date(a.published_at || 0));
             const re = /^kernel-\d+\.\d+\.\d+-[a-f0-9]+$/;
-            const latest = releases.find(r => re.test(r.tag_name))?.tag_name;
+            const latest = releases.find(r => !r.draft && re.test(r.tag_name))?.tag_name;
             if (!latest) { core.setFailed('no kernel-*-* tags found'); return; }
 
             const cur = (body.match(/^PATCHES_REF="([^"]+)"/m) || [])[1];
