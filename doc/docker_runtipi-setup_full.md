@@ -1,6 +1,6 @@
 # Docker et Runtipi sur PS5 Fedora — installation complète
 
-Guide de A à Z, testé sur une PS5 qui démarre avec le noyau **`7.3.3-custom`** :
+Guide de A à Z pour le noyau custom **`7.3.8-custom`** (déroulé validé sur une PS5 avec le noyau `7.3.3-custom`) :
 installation de Docker, de Runtipi, du domaine local et du certificat, puis les
 commandes du quotidien et le dépannage.
 
@@ -16,7 +16,7 @@ il ajoute les anciennes tables `iptables` (`filter`, `nat`, `mangle`, `raw`), `i
 ses règles réseau, et Runtipi échoue au premier `docker compose up`.
 
 Le noyau custom s'installe **à côté** du noyau normal : dossier de modules
-`/usr/lib/modules/7.3.3-custom`, initramfs séparé, entrée de démarrage séparée.
+`/usr/lib/modules/7.3.8-custom`, initramfs séparé, entrée de démarrage séparée.
 
 ## Étape 0 — installer le noyau custom
 
@@ -37,7 +37,7 @@ sudo dnf install -y ./ps5-fedora-kernel-custom.rpm
 sudo reboot
 ```
 
-Au démarrage, choisis l'entrée `7.3.3-custom`. Le `%post` du paquet sauvegarde le noyau
+Au démarrage, choisis l'entrée `7.3.8-custom`. Le `%post` du paquet sauvegarde le noyau
 EFI actuel en `bzImage.base` / `initrd.img.base` avant de déployer le nouveau, donc le
 retour arrière reste possible (voir la dernière section).
 
@@ -52,7 +52,7 @@ Attendu :
 
 | Commande | Résultat attendu |
 |---|---|
-| `uname -r` | `7.3.3-custom` (si tu vois `7.3.3` seul, tu as démarré l'ancien noyau) |
+| `uname -r` | `7.3.8-custom` (si tu vois `7.3.8` seul, tu as démarré l'ancien noyau) |
 | `grep` | `CONFIG_NETFILTER_XTABLES_LEGACY=y`, `CONFIG_IP_NF_IPTABLES_LEGACY=m`, `CONFIG_IP_NF_FILTER=m`, `CONFIG_MACVLAN=m`, `CONFIG_VLAN_8021Q=m` |
 
 Si `uname -r` n'affiche pas `-custom`, arrête-toi ici : Docker ne pourra pas fonctionner.
@@ -300,7 +300,7 @@ docker system df
 
 | Symptôme | Cause | Solution |
 |---|---|---|
-| Docker démarre mais `iptables` échoue, ou aucune règle `DOCKER` | l'ancien noyau `7.3.3` est démarré | redémarrer sur l'entrée `7.3.3-custom`, vérifier `uname -r` |
+| Docker démarre mais `iptables` échoue, ou aucune règle `DOCKER` | l'ancien noyau `7.3.8` est démarré | redémarrer sur l'entrée `7.3.8-custom`, vérifier `uname -r` |
 | `dnf` ne trouve pas `docker-ce` | dépôt Docker sans la Fedora 45 | forcer `$releasever` à `44` (voir étape 2) |
 | `permission denied` sur `docker` | utilisateur hors du groupe `docker` | `sudo usermod -aG docker $USER` puis reconnexion |
 | `docker compose` inconnu | plugin Compose absent | `sudo dnf -y install docker-compose-plugin` |
@@ -343,6 +343,6 @@ sudo update-ca-trust
 ## Ce qui n'a pas été testé
 
 Ce guide décrit l'installation faite sur une PS5 réelle, avec Fedora 45 et le noyau
-`7.3.3-custom` : Docker, Runtipi, une application, le domaine local et le certificat
+`7.3.3-custom` (dernière version vue tourner sur console ; la méthode est la même pour `7.3.8-custom`) : Docker, Runtipi, une application, le domaine local et le certificat
 HTTPS ont été vus fonctionner. Les parties liées au réseau du lecteur (box, DNS,
 téléphones) dépendent de son matériel et ne peuvent pas être vérifiées ici.

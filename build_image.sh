@@ -11,7 +11,7 @@ CLEAN=false
 IMG_SIZE=12000
 KERNEL_ONLY=false
 PRINT_NAME=false
-PATCHES_REF="kernel-7.3.3-faffc7a"
+PATCHES_REF="kernel-7.3.8-309a293"
 
 MULTI_DISTROS="ubuntu2604 arch cachyos"
 
@@ -26,7 +26,7 @@ usage() {
     echo "  --clean      Remove all cached build artifacts and start from scratch"
     echo "  --clean-only Remove all cached build artifacts and exit"
     echo "  --kernel-only  Build and package the kernel only, then exit"
-    echo "  --patches-ref  Branch, tag, or commit SHA for patches (default: v1.2)"
+    echo "  --patches-ref  Branch, tag, or commit SHA for patches (default: PATCHES_REF in build_image.sh)"
     echo "  --print-name   Print the image name resolved from the YAML, then exit"
     exit 1
 }

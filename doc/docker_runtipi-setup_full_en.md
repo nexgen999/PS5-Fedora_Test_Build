@@ -1,6 +1,6 @@
 # Docker and Runtipi on PS5 Fedora — full setup
 
-A to Z guide, tested on a PS5 that boots with the **`7.3.3-custom`** kernel: Docker
+A to Z guide for the **`7.3.8-custom`** custom kernel (procedure validated on a PS5 with the `7.3.3-custom` kernel): Docker
 install, Runtipi install, local domain and certificate, then the everyday commands and
 troubleshooting.
 
@@ -16,7 +16,7 @@ and 802.1Q VLAN. Without them, Docker starts but cannot create its network rules
 Runtipi fails on the first `docker compose up`.
 
 The custom kernel installs **next to** the normal kernel: its own module folder
-`/usr/lib/modules/7.3.3-custom`, its own initramfs, its own boot entry.
+`/usr/lib/modules/7.3.8-custom`, its own initramfs, its own boot entry.
 
 ## Step 0 — install the custom kernel
 
@@ -37,7 +37,7 @@ sudo dnf install -y ./ps5-fedora-kernel-custom.rpm
 sudo reboot
 ```
 
-At boot, pick the `7.3.3-custom` entry. The package `%post` saves the current EFI kernel
+At boot, pick the `7.3.8-custom` entry. The package `%post` saves the current EFI kernel
 as `bzImage.base` / `initrd.img.base` before it deploys the new one, so rollback stays
 possible (see the last section).
 
@@ -52,7 +52,7 @@ Expected:
 
 | Command | Expected result |
 |---|---|
-| `uname -r` | `7.3.3-custom` (if you see plain `7.3.3`, you booted the old kernel) |
+| `uname -r` | `7.3.8-custom` (if you see plain `7.3.8`, you booted the old kernel) |
 | `grep` | `CONFIG_NETFILTER_XTABLES_LEGACY=y`, `CONFIG_IP_NF_IPTABLES_LEGACY=m`, `CONFIG_IP_NF_FILTER=m`, `CONFIG_MACVLAN=m`, `CONFIG_VLAN_8021Q=m` |
 
 If `uname -r` does not show `-custom`, stop here: Docker cannot work.
@@ -299,7 +299,7 @@ docker system df
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| Docker starts but `iptables` fails, or no `DOCKER` rule | the old `7.3.3` kernel is booted | reboot on the `7.3.3-custom` entry, check `uname -r` |
+| Docker starts but `iptables` fails, or no `DOCKER` rule | the old `7.3.8` kernel is booted | reboot on the `7.3.8-custom` entry, check `uname -r` |
 | `dnf` cannot find `docker-ce` | Docker repo without Fedora 45 | pin `$releasever` to `44` (see step 2) |
 | `permission denied` on `docker` | user not in the `docker` group | `sudo usermod -aG docker $USER` then log in again |
 | `docker compose` unknown | Compose plugin missing | `sudo dnf -y install docker-compose-plugin` |
@@ -342,6 +342,6 @@ sudo update-ca-trust
 ## What was not tested
 
 This guide describes the setup made on a real PS5, with Fedora 45 and the `7.3.3-custom`
-kernel: Docker, Runtipi, one app, the local domain and the HTTPS certificate were seen
+kernel (last version seen running on console; the method is the same for `7.3.8-custom`): Docker, Runtipi, one app, the local domain and the HTTPS certificate were seen
 working. The parts that depend on the reader's network (router, DNS, phones) depend on
 their hardware and cannot be checked here.

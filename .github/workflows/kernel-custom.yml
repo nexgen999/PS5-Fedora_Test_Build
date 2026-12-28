@@ -39,7 +39,9 @@ on:
     branches: [kernel]
     paths:
       - 'kernel-custom/**'
+      - 'build_image.sh'
       - '.github/workflows/kernel-custom.yml'
+      - '.github/workflows/upstream-patches-watch.yml'
       - 'docker/kernel-builder/Dockerfile'
       - 'docker/kernel-builder/build.sh'
       - 'docker/kernel-builder/package-deb.sh'
@@ -180,6 +182,21 @@ jobs:
             net/ipv6/netfilter/ip6table_nat.ko
             drivers/net/macvlan.ko
             net/8021q/8021q.ko
+            drivers/net/virtio_net.ko
+            drivers/block/virtio_blk.ko
+            drivers/scsi/virtio_scsi.ko
+            net/9p/9pnet_virtio.ko
+            drivers/md/dm-thin-pool.ko
+            drivers/md/dm-snapshot.ko
+            drivers/scsi/iscsi_tcp.ko
+            drivers/block/rbd.ko
+            net/ceph/libceph.ko
+            fs/ceph/ceph.ko
+            fs/f2fs/f2fs.ko
+            net/sched/sch_htb.ko
+            net/sched/sch_netem.ko
+            net/l2tp/l2tp_eth.ko
+            drivers/net/team/team.ko
           )
           missing=0
           for f in "${want[@]}"; do
@@ -290,12 +307,14 @@ jobs:
 
           #### Options ajoutées
 
-          iptables legacy complet (\`NETFILTER_XTABLES_LEGACY\`, tables filter,
-          nat, mangle et raw en IPv4 et IPv6), ipset, macvlan/macvtap,
-          VLAN 802.1Q, aides conntrack FTP/TFTP/SIP/PPTP, règles iptables en plus
-          (string, quota, statistic, recent, connbytes...), tc/netem, et
-          \`/proc/config.gz\`. La liste exacte est dans
-          \`kernel-custom/netfilter.config\`.
+          Pack complet réseau / VM / stockage (195 options) : iptables legacy
+          complet (tables filter, nat, mangle, raw en IPv4 et IPv6), tous les jeux
+          ipset, macvlan/macvtap, VLAN 802.1Q, aides conntrack FTP/TFTP/SIP/PPTP,
+          matchs et cibles iptables en plus, tc/QoS complet (HTB, netem, TBF,
+          actions, ematch), tunnels (GENEVE, L2TP, PPPoE), agrégation (team, bond),
+          virtio (net, blk, scsi, 9p, console, fs, ballon), LVM-thin, snapshot,
+          chiffrement LUKS, iSCSI, Ceph/RBD, F2FS, EROFS, et \`/proc/config.gz\`.
+          La liste exacte est dans \`kernel-custom/netfilter.config\`.
 
           > Noyau de test. Les images publiées gardent le noyau d'origine.
           EOF
@@ -308,7 +327,7 @@ jobs:
         run: |
           set -euo pipefail
           repo="$GITHUB_REPOSITORY"
-          title="PS5 ${DISTRO_LABEL} — noyau custom (Docker / VLAN / ipset)"
+          title="PS5 ${DISTRO_LABEL} — noyau custom (réseau / VM / stockage)"
           if gh release view "$TAG" --repo "$repo" >/dev/null 2>&1; then
             gh release edit "$TAG" --repo "$repo" --title "$title" --notes-file body.md
           else
