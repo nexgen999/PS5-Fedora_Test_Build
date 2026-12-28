@@ -52,6 +52,9 @@ LINUX_DEFAULT_DIR="$SCRIPT_DIR/work/linux"
 
 PATCHES_REPO="https://github.com/ps5-linux/ps5-linux-patches.git"
 PATCHES_DIR="$SCRIPT_DIR/work/ps5-linux-patches"
+# Extra kernel options (Docker/VLAN/ipset...), mounted at /extra-config in the
+# kernel builder. Applied before olddefconfig and verified after the build.
+KERNEL_CONFIG="$SCRIPT_DIR/kernel-custom/netfilter.config"
 
 if [ -z "$KERNEL_SRC" ]; then
     KERNEL_SRC="$LINUX_DEFAULT_DIR"
@@ -226,6 +229,7 @@ else
     echo "  Kernel:       (will fetch)"
 fi
 echo "  Kernel src:   $KERNEL_SRC"
+echo "  Kernel config: ${KERNEL_CONFIG#"$SCRIPT_DIR"/}"
 echo ""
 echo "Stages:"
 if [ "$SKIP_KERNEL" = true ]; then
@@ -320,6 +324,7 @@ fi
 if [ "$SKIP_KERNEL" = true ]; then
     printf "  ✓ %-60s\n" "Kernel packages (cached)"
 else
+    [ -f "$KERNEL_CONFIG" ] || { echo "ERROR: kernel config fragment not found: $KERNEL_CONFIG"; exit 1; }
     if [ ! -d "$KERNEL_SRC/.git" ]; then
         REPO_URL="$PATCHES_REPO"
         [ -n "$PATCHES_TOKEN" ] && REPO_URL="${PATCHES_REPO/https:\/\//https:\/\/${PATCHES_TOKEN}@}"
@@ -375,6 +380,7 @@ else
             -v "$KERNEL_OUT":/out \
             -v "$CCACHE_DIR":/ccache \
             -v "$PATCHES_DIR":/ps5-linux-patches \
+            -v "$KERNEL_CONFIG":/extra-config:ro \
             ps5-kernel-builder
 
     ls "$KERNEL_OUT/staging/lib/modules/" | head -1 > "$KERNEL_OUT/VERSION"

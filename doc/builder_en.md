@@ -70,7 +70,9 @@ An unknown variant prints the available editions and exits with an error.
 2. The target version is read from the `# Linux/x.y.z …` header of the patch set's
    `.config`, then the matching stable kernel is shallow-cloned into `work/linux`.
 3. All `*.patch` files are applied (`git apply --exclude=Makefile`) and the patch set
-   `.config` is copied in.
+   `.config` is copied in. The `kernel-custom/netfilter.config` fragment is then merged
+   (Docker options: legacy iptables, ipset, macvlan, VLAN, etc.) and verified after
+   `olddefconfig`: a missing required option fails the build.
 4. The `ps5-kernel-builder` image compiles the kernel; every artifact goes to
    `linux-bin/staging/` (bzImage, System.map, modules, headers, plus `/etc` and
    `/usr/local` for the PS5 helpers: firmware, Bluetooth, …).
@@ -266,7 +268,8 @@ editions ──► kernel ──► build (matrix) ──► publish ──► r
   `linux-bin/` also holds the root-owned `staging/` tree written by the container, which
   `upload-artifact` cannot read.
 - **The kernel is cached.** The key combines the patches tag SHA (`PATCHES_REF` in
-  `build_image.sh`) with a fingerprint of the `docker/kernel-builder{,-rpm}` recipes.
+  `build_image.sh`), a fingerprint of the `docker/kernel-builder{,-rpm}` recipes and the
+  `kernel-custom/netfilter.config` fragment.
   When nothing changed since the previous build the `kernel` job restores
   `kernel-pkg/` (≈45 min saved) instead of recompiling; otherwise it builds and stores
   the new `.rpm` in the cache (never re-saved on a hit).

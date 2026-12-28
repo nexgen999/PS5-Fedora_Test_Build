@@ -46,8 +46,9 @@ Tout ce qui suit est présent dans **chaque** image Fedora, quelle que soit l'é
 - Fedora 45 x86_64 (`image.release: "45"`, source `kojipkgs.fedoraproject.org`), rootfs
   construit par distrobuilder.
 - **Noyau PS5** compilé depuis `ps5-linux-patches` (tag `kernel-7.3.8-309a293`, voir
-  `PATCHES_REF` dans `build_image.sh`), empaqueté en `.rpm` et installé dans l'image
-  depuis `/opt/rpms` par `post-files`.
+  `PATCHES_REF` dans `build_image.sh`) avec le fragment `kernel-custom/netfilter.config`
+  (iptables legacy, ipset, macvlan, VLAN, etc.), empaqueté en `.rpm` et installé dans
+  l'image depuis `/opt/rpms` par `post-files`.
 - **Socle commun** : paquets des groupes `base` (65) et `desktop` (86) dans
   `distros/fedora-src/common.yaml`, blocs `{{nom}}` réutilisables.
 - Utilisateur `ps5` / mot de passe `ps5`, groupe `wheel` avec `sudo` sans mot de passe,
@@ -265,8 +266,8 @@ Deux images serveur prêtes à l'emploi, sans bureau (console `ps5` + SSH), à f
 puis utiliser directement. Elles partagent le socle commun `distros/fedora-src/apps_common.yml` :
 console sur `ttyTitania0` (autologin `ps5`, `Ctrl+Alt+F2`), NetworkManager + DHCP
 automatique au boot (`ps5-network-setup`, journal `/var/log/ps5-network.log`), `nmtui`,
-chrony, SSH, **noyau PS5 custom** (options Docker/réseau de la branche `kernel`,
-téléchargé depuis la pré-release à tag fixe `ps5-fedora-kernel-custom`), fan/boost ON,
+chrony, SSH, **noyau PS5 7.3.8** avec les options Docker/réseau intégrées (iptables
+legacy, ipset, macvlan, VLAN, via `kernel-custom/netfilter.config`), fan/boost ON,
 WiFi interne, zram, grow-rootfs, SELinux désactivé, mise en veille désactivée et Docker
 (`docker-ce` + plugin Compose, service `docker` activé, `ps5` dans le groupe `docker`).
 Le dépôt Docker sans paquets pour la Fedora courante est géré en réessayant sur Fedora 44.

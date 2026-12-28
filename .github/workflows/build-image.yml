@@ -244,10 +244,11 @@ jobs:
           echo "Kernel package format: $kformat"
 
       # The kernel only depends on the PS5 patch tag selected in build_image.sh
-      # (PATCHES_REF) and on the kernel builder recipes. When both are unchanged
-      # the packaged .rpm is restored from the cache and the ~45 min compile is
-      # skipped. Anything else (tag bumped, Dockerfile/scripts touched) changes
-      # the key and forces a rebuild.
+      # (PATCHES_REF), on the kernel builder recipes and on the extra options
+      # fragment (kernel-custom/netfilter.config). When all are unchanged the
+      # packaged .rpm is restored from the cache and the ~45 min compile is
+      # skipped. Anything else (tag bumped, Dockerfile/scripts/config touched)
+      # changes the key and forces a rebuild.
       - name: Resolve kernel cache key
         id: kkey
         shell: bash
@@ -262,6 +263,7 @@ jobs:
             {
               cat image/docker/kernel-builder/Dockerfile image/docker/kernel-builder-rpm/Dockerfile
               find image/docker/kernel-builder image/docker/kernel-builder-rpm -type f | sort | xargs -r cat
+              cat image/kernel-custom/netfilter.config
               sed -nE 's/^(PATCHES_REF|PATCHES_REPO|LINUX_REPO)=//p' image/build_image.sh
             } | sha256sum | cut -c1-16
           )

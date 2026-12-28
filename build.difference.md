@@ -10,12 +10,12 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | `budgie_edition` | `ps5-fedora-budgie_edition` | 162 | 23 | 0 | 0 | 0 | 0 |
 | `cinnamon_edition` | `ps5-fedora-cinnamon_edition` | 162 | 23 | 0 | 0 | 0 | 0 |
 | `cosmic_edition` | `ps5-fedora-cosmic_edition` | 151 | 23 | 0 | 0 | 0 | 0 |
-| `cosmos` | `ps5-fedora-cosmos` | 93 | 20 | 0 | 0 | 0 | 0 |
+| `cosmos` | `ps5-fedora-cosmos` | 93 | 19 | 0 | 0 | 0 | 0 |
 | `kde_edition` | `ps5-fedora-kde_edition` | 151 | 23 | 0 | 0 | 0 | 0 |
 | `minimal_setup` | `ps5-fedora-minimal_setup` | 90 | 18 | 0 | 0 | 0 | 0 |
 | `miraclewm_edition` | `ps5-fedora-miraclewm_edition` | 151 | 23 | 0 | 0 | 0 | 0 |
 | `niri_edition` | `ps5-fedora-niri_edition` | 151 | 23 | 0 | 0 | 0 | 0 |
-| `runtipi` | `ps5-fedora-runtipi` | 89 | 19 | 0 | 0 | 0 | 0 |
+| `runtipi` | `ps5-fedora-runtipi` | 89 | 18 | 0 | 0 | 0 | 0 |
 | `sinty_edition` | `ps5-fedora-sinty_edition` | 151 | 23 | 0 | 0 | 0 | 0 |
 | `sway_edition` | `ps5-fedora-sway_edition` | 151 | 23 | 0 | 0 | 0 | 0 |
 | `workstation_gnome_edition` | `ps5-fedora-workstation_gnome_edition` | 213 | 28 | 0 | 0 | 0 | 0 |
@@ -324,7 +324,6 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 | Shell de la console : accueil + adresse IP |  |  |  |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | Accueil |  |  |  |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | Service systemd automatique pour Fan ON et Boost ON |  |  |  |  | ✓ |  | ✓ |  |  | ✓ |  |  |  |
-| Noyau custom PS5 (options Docker / reseau) |  |  |  |  | ✓ |  |  |  |  | ✓ |  |  |  |
 | Reseau : auto-configuration au boot (DHCP sur toutes les cartes) |  |  |  |  | ✓ |  | ✓ |  |  | ✓ |  |  |  |
 | Console : filet de securite si aucun getty n'est visible |  |  |  |  | ✓ |  | ✓ |  |  | ✓ |  |  |  |
 | Cosmos Cloud preinstalle |  |  |  |  | ✓ |  |  |  |  |  |  |  |  |
@@ -373,7 +372,7 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 
 - **Paquets en plus de la base** : `NetworkManager-tui`, `dhcp-client`, `iproute`, `iputils`, `hostname`, `openssh-clients`, `chrony`, `procps-ng`, `psmisc`, `less`, `findutils`, `gawk`, `sed`, `grep`, `rsync`, `bzip2`, `dnf-plugins-core`, `tar`, `xz`, `tmux`, `openssl`, `mesa-libgbm`, `mesa-libGL`, `libva`, `libva-utils`, `fuse3`, `avahi-tools`
 - **Paquets retirés de la base** : 147 (voir le tableau)
-- **Blocs propres à l'édition** : SSH & services de base (console / SSH), Console directement utilisable, Compilation des outils ps5-linux-tools (fan / boost), Docker + plugin Compose, Dependances optionnelles de Cosmos Cloud, Commandes d'entretien du serveur, Shell de la console : accueil + adresse IP, Accueil, Service systemd automatique pour Fan ON et Boost ON, Noyau custom PS5 (options Docker / reseau), Reseau : auto-configuration au boot (DHCP sur toutes les cartes), Console : filet de securite si aucun getty n'est visible, Cosmos Cloud preinstalle
+- **Blocs propres à l'édition** : SSH & services de base (console / SSH), Console directement utilisable, Compilation des outils ps5-linux-tools (fan / boost), Docker + plugin Compose, Dependances optionnelles de Cosmos Cloud, Commandes d'entretien du serveur, Shell de la console : accueil + adresse IP, Accueil, Service systemd automatique pour Fan ON et Boost ON, Reseau : auto-configuration au boot (DHCP sur toutes les cartes), Console : filet de securite si aucun getty n'est visible, Cosmos Cloud preinstalle
 
 ### `kde_edition` — `ps5-fedora-kde_edition`
 
@@ -400,7 +399,7 @@ Fichier généré par `tools/edition_editor.py` (bouton « Comparatif des builds
 
 - **Paquets en plus de la base** : `NetworkManager-tui`, `dhcp-client`, `iproute`, `iputils`, `hostname`, `openssh-clients`, `chrony`, `procps-ng`, `psmisc`, `less`, `findutils`, `gawk`, `sed`, `grep`, `rsync`, `bzip2`, `dnf-plugins-core`, `tar`, `xz`, `tmux`, `openssl`, `mesa-libgbm`, `mesa-libGL`, `libva`, `libva-utils`
 - **Paquets retirés de la base** : 149 (voir le tableau)
-- **Blocs propres à l'édition** : SSH & services de base (console / SSH), Console directement utilisable, Compilation des outils ps5-linux-tools (fan / boost), Docker + plugin Compose, Commandes d'entretien du serveur, Shell de la console : accueil + adresse IP, Accueil, Service systemd automatique pour Fan ON et Boost ON, Noyau custom PS5 (options Docker / reseau), Reseau : auto-configuration au boot (DHCP sur toutes les cartes), Console : filet de securite si aucun getty n'est visible, Runtipi preinstalle
+- **Blocs propres à l'édition** : SSH & services de base (console / SSH), Console directement utilisable, Compilation des outils ps5-linux-tools (fan / boost), Docker + plugin Compose, Commandes d'entretien du serveur, Shell de la console : accueil + adresse IP, Accueil, Service systemd automatique pour Fan ON et Boost ON, Reseau : auto-configuration au boot (DHCP sur toutes les cartes), Console : filet de securite si aucun getty n'est visible, Runtipi preinstalle
 
 ### `sinty_edition` — `ps5-fedora-sinty_edition`
 

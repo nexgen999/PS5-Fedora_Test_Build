@@ -753,45 +753,6 @@ actions:
     rm -rf /opt/rpms
     KVER=$(ls -1t /lib/modules | head -1)
 
-    # --- Noyau custom PS5 (options Docker / reseau) ---
-    # Meme noyau que les images PS5, compile par la branche kernel avec
-    # netfilter.config (iptables legacy, ipset, macvlan, VLAN...) et publie
-    # dans la pre-release a tag fixe ps5-fedora-kernel-custom.
-    # Il s'installe A COTE de linux-ps5 et devient le noyau de demarrage.
-    CUSTOM_RPM=/tmp/ps5-fedora-kernel-custom.rpm
-    CUSTOM_URL="https://github.com/nexgen999/PS5-Fedora_Test_Build/releases/download/ps5-fedora-kernel-custom/ps5-fedora-kernel-custom.rpm"
-    if ! curl -fL --retry 5 --retry-delay 3 -o "$CUSTOM_RPM" "$CUSTOM_URL"; then
-        echo "ERREUR: telechargement du noyau custom impossible ($CUSTOM_URL)"
-        exit 1
-    fi
-    if ! rpm -ivh --nosignature --replacefiles "$CUSTOM_RPM"; then
-        echo "ERREUR: installation du paquet noyau custom impossible"
-        rm -f "$CUSTOM_RPM"
-        exit 1
-    fi
-    rm -f "$CUSTOM_RPM"
-    CUSTOM_KVER=""
-    for d in /lib/modules/*-custom; do
-        [ -d "$d" ] || continue
-        CUSTOM_KVER=$(basename "$d")
-    done
-    [ -n "$CUSTOM_KVER" ] || { echo "ERREUR: noyau custom (-custom) introuvable apres installation"; exit 1; }
-    [ -f "/boot/vmlinuz-$CUSTOM_KVER" ] || { echo "ERREUR: /boot/vmlinuz-$CUSTOM_KVER absent"; exit 1; }
-    KVER="$CUSTOM_KVER"
-    echo "Noyau de demarrage : $KVER"
-    depmod -a "$KVER" 2>/dev/null || true
-    if [ ! -f "/boot/initrd.img-$KVER" ]; then
-        if ! dracut --force --no-hostonly "/boot/initrd.img-$KVER" "$KVER"; then
-            echo "ERREUR: dracut a echoue pour $KVER"
-            exit 1
-        fi
-    fi
-    [ -s "/boot/initrd.img-$KVER" ] || { echo "ERREUR: /boot/initrd.img-$KVER absent ou vide"; exit 1; }
-    if ! /etc/kernel/postinst.d/zz-update-boot "$KVER" "/boot/vmlinuz-$KVER"; then
-        echo "ERREUR: copie du noyau custom ($KVER) vers /boot/efi impossible"
-        exit 1
-    fi
-
     # --- PS5 internal WiFi ---
     rm -f /etc/modules-load.d/moal
     install -d /usr/local/sbin /etc/systemd/system /etc/modprobe.d

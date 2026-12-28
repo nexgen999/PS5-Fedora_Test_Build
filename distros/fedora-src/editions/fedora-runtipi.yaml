@@ -54,8 +54,6 @@ actions:
 
     {{custom_kernel_rpm}}
 
-    {{app_custom_kernel}}
-
     {{internal_wifi}}
 
     {{app_network}}

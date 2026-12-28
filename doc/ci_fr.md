@@ -80,8 +80,9 @@ Un run peut donc être rouge tout en publiant les builds valides.
 
 ### Cache du noyau
 
-Le noyau ne dépend que du tag de patches choisi dans `build_image.sh` (`PATCHES_REF`) et
-des recettes `docker/kernel-builder{,-rpm}`. La clé de cache est :
+Le noyau ne dépend que du tag de patches choisi dans `build_image.sh` (`PATCHES_REF`), des
+recettes `docker/kernel-builder{,-rpm}` et du fragment `kernel-custom/netfilter.config`.
+La clé de cache est :
 
 ```
 kernel-rpm-<16 premiers caractères du SHA du tag>-<empreinte des recettes>

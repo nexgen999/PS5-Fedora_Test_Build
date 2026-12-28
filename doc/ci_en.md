@@ -77,8 +77,9 @@ A run can therefore be red while still publishing the valid builds.
 
 ### Kernel cache
 
-The kernel only depends on the patches tag picked in `build_image.sh` (`PATCHES_REF`) and
-on the `docker/kernel-builder{,-rpm}` recipes. The cache key is:
+The kernel only depends on the patches tag picked in `build_image.sh` (`PATCHES_REF`), on
+the `docker/kernel-builder{,-rpm}` recipes and on the `kernel-custom/netfilter.config`
+fragment. The cache key is:
 
 ```
 kernel-rpm-<first 16 chars of the tag SHA>-<recipe fingerprint>

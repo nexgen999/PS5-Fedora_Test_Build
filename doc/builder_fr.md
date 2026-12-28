@@ -70,7 +70,9 @@ Une variante inconnue affiche la liste des éditions disponibles et sort en erre
 2. La version cible est lue dans l'en-tête `# Linux/x.y.z …` du `.config` du patch set,
    puis le noyau stable correspondant est cloné dans `work/linux` (depth 1).
 3. Tous les `*.patch` sont appliqués (`git apply --exclude=Makefile`), et le `.config`
-   du patch set est copié.
+   du patch set est copié. Le fragment `kernel-custom/netfilter.config` est ensuite
+   fusionné (options Docker : iptables legacy, ipset, macvlan, VLAN, etc.) puis vérifié
+   après `olddefconfig` : une option obligatoire manquante fait échouer le build.
 4. L'image `ps5-kernel-builder` compile le noyau ; tous les artefacts sont écrits dans
    `linux-bin/staging/` (bzImage, System.map, modules, headers, `/etc` et `/usr/local`
    pour les helpers PS5 : firmware, BT, etc.).
@@ -271,8 +273,9 @@ editions ──► kernel ──► build (matrice) ──► publish ──► 
   `linux-bin/` contient aussi l'arbre `staging/` écrit en root par le conteneur, que
   `upload-artifact` ne peut pas lire.
 - **Le noyau est mis en cache.** La clé combine le SHA du tag de patches
-  (`PATCHES_REF` dans `build_image.sh`) et une empreinte des recettes
-  `docker/kernel-builder{,-rpm}`. Si rien n'a changé depuis le build précédent, le job
+  (`PATCHES_REF` dans `build_image.sh`), une empreinte des recettes
+  `docker/kernel-builder{,-rpm}` et le fragment `kernel-custom/netfilter.config`.
+  Si rien n'a changé depuis le build précédent, le job
   `kernel` restaure `kernel-pkg/` (≈45 min gagnées) au lieu de recompiler ; sinon il
   compile puis enregistre le nouveau `.rpm` dans le cache (jamais réécrit à vide).
 - **Un échec est isolé par édition.** `build` tourne avec `fail-fast: false` ; l'étape

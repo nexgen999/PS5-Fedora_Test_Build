@@ -44,8 +44,9 @@ Present in **every** Fedora image, whatever the edition:
 - Fedora 45 x86_64 (`image.release: "45"`, `kojipkgs.fedoraproject.org`), rootfs built by
   distrobuilder.
 - **PS5 kernel** compiled from `ps5-linux-patches` (tag `kernel-7.3.8-309a293`, see
-  `PATCHES_REF` in `build_image.sh`), packaged as `.rpm` and installed into the image from
-  `/opt/rpms` in `post-files`.
+  `PATCHES_REF` in `build_image.sh`) with the `kernel-custom/netfilter.config` fragment
+  (legacy iptables, ipset, macvlan, VLAN, etc.), packaged as `.rpm` and installed into the
+  image from `/opt/rpms` in `post-files`.
 - **Shared base**: packages from the `base` (65) and `desktop` (86) groups in
   `distros/fedora-src/common.yaml`, reusable `{{name}}` script blocks.
 - User `ps5` / password `ps5`, member of `wheel` with passwordless `sudo`, `root` locked
@@ -249,8 +250,8 @@ Two ready-to-use server images, without a desktop (`ps5` console + SSH), to flas
 use directly. They share `distros/fedora-src/apps_common.yml`: console on `ttyTitania0`
 (`ps5` autologin, `Ctrl+Alt+F2`), NetworkManager + automatic DHCP at boot
 (`ps5-network-setup`, log in `/var/log/ps5-network.log`), `nmtui`, chrony, SSH,
-**custom PS5 kernel** (Docker/network options from the `kernel` branch, downloaded from
-the fixed-tag pre-release `ps5-fedora-kernel-custom`), fan/boost ON, internal WiFi, zram,
+**PS5 7.3.8 kernel** with the Docker/network options built in (legacy iptables, ipset,
+macvlan, VLAN, via `kernel-custom/netfilter.config`), fan/boost ON, internal WiFi, zram,
 grow-rootfs, SELinux disabled, sleep disabled, and Docker (`docker-ce` + Compose plugin,
 `docker` service enabled, `ps5` in the `docker` group). If the Docker repository has no
 packages for the current Fedora, it retries with Fedora 44. Graphically only
